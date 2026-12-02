@@ -34,7 +34,7 @@ Nunca em arquivo versionado nem em variável `VITE_*`.
 ```bash
 bunx wrangler secret put DATABASE_URL --env producao
 ```
-Repita para `SESSION_SECRET` (gere com `openssl rand -hex 32`), `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_REDIRECT_URI`, `ENTRA_GROUP_FINANCEIRO`, `ENTRA_GROUP_APROVADORES`, `ENTRA_GROUP_CONTADOR`, `ENTRA_GROUP_TI`, `GRAPH_SITE_ID`, `APP_URL` e, na Fase 3, `ALERT_TEAMS_WEBHOOK_URL` e `ALERT_MAIL_FROM`. Troque `--env producao` por `--env testes` para o ambiente de testes.
+Repita para `SESSION_SECRET` (gere com `openssl rand -hex 32`), `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_REDIRECT_URI`, `GRAPH_SITE_ID`, `APP_URL` e, na Fase 3, `ALERT_TEAMS_WEBHOOK_URL` e `ALERT_MAIL_FROM`. Troque `--env producao` por `--env testes` para o ambiente de testes.
 
 **GitHub** (Settings › Environments `testes` e `producao`): `DATABASE_URL_MIGRATIONS`, `CLOUDFLARE_API_TOKEN` (token com permissão só de *Workers Scripts: Edit*), `CLOUDFLARE_ACCOUNT_ID`. No environment `producao`, ative *Required reviewers*.
 
