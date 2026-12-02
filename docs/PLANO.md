@@ -1,0 +1,286 @@
+# Sistema Financeiro Embrasca — Plano de implementação
+
+> Situação: **plano aguardando aprovação** (nenhum código de aplicação escrito ainda).
+> Prazo final: **17/12/2026**. Hoje: 02/12/2026.
+
+Legenda de status: ⬜ a fazer · 🟨 em andamento · ✅ pronto · ⏸️ adiado (com aviso)
+
+---
+
+## 1. Arquitetura
+
+```
+Navegador ──HTTPS──► financeiro.embrasca.com.br (Cloudflare: DNS, WAF, rate limiting)
+                         │
+                         ▼
+             Cloudflare Worker (TanStack Start, SSR + server functions)
+               src/server.ts  ── cabeçalhos de segurança, CSRF (Origin), erro com a marca,
+               │                 handler `scheduled` (Cron Triggers)
+               ├─ Middleware de sessão  → cookie __Host-sessao → tabela `sessoes`
+               ├─ Middleware de perfil  → exige perfil por ação (financeiro/aprovador/contador/ti)
+               ├─ Conexão por requisição (Pool WebSocket @neondatabase/serverless)
+               │     BEGIN; set_config('app.user_id'|'app.perfis'|'app.ip'|'app.user_agent', …, true)
+               │     → RLS + triggers no Postgres; COMMIT; pool.end() via ctx.waitUntil
+               ├─ Microsoft Entra ID (OIDC, code + PKCE via `arctic`; ID token validado com `jose`)
+               └─ Microsoft Graph (token app-only, Sites.Selected) → SharePoint "Financeiro"
+
+Neon PostgreSQL: branches `testes` e `producao`
+   papéis: app_owner (migrations) · app_runtime (aplicação, sem BYPASSRLS, sem DELETE)
+           app_backup (somente leitura + BYPASSRLS, só para pg_dump no GitHub Actions)
+
+Cron Triggers (Worker): */15 caixa de entrada · */5 avaliação de alertas · seg 08:00 BRT resumo semanal
+GitHub Actions: CI (lint, typecheck, vitest, testes de banco, playwright, gitleaks, semgrep, npm audit)
+                backup diário 03:00 BRT · teste de restauração mensal · deploy (main → producao)
+```
+
+**Princípios**
+- A regra contábil vive em **funções puras TypeScript** (`src/lib/dominio/`) testadas com Vitest; o **banco garante** os invariantes (débito = crédito, conta analítica/ativa, período fechado, sem DELETE, auditoria).
+- Dinheiro: `numeric(14,2)` no banco; no TypeScript, **centavos inteiros** (`number` inteiro) — nunca float para somar. Conversão só na borda (`dinheiro.ts`).
+- Navegador nunca recebe segredo, item id do Graph nem link do SharePoint.
+- Cada ação mutável: server function → middleware (sessão + perfil + Origin) → zod → transação com contexto RLS.
+
+## 2. Stack (igual à referência, sem Supabase/Lovable)
+
+| Camada | Escolha |
+|---|---|
+| Framework | TanStack Start + Router (rotas por arquivo, grupo `_authenticated`), React 19, TS estrito |
+| Dados no cliente | TanStack Query |
+| Formulários | react-hook-form + zod + @hookform/resolvers |
+| UI | Tailwind 4, shadcn/ui (Radix) — só os componentes usados, lucide-react, sonner, recharts, date-fns |
+| Build | Vite explícito: `tanstackStart`, `viteReact`, `tailwindcss`, `tsConfigPaths`, `cloudflare` |
+| Deploy | Cloudflare Workers, `wrangler.jsonc` com `env.testes` e `env.producao` |
+| Banco | Neon PostgreSQL, `@neondatabase/serverless` (Pool WebSocket por requisição) |
+| Migrations | SQL puro em `db/migrations/NNNN_nome.sql` + runner próprio (`scripts/migrar.ts`, tabela `_migracoes` com checksum) usando `pg` (só dev/CI) |
+| Auth | `arctic` (provedor MicrosoftEntraId, PKCE) + `jose` (JWKS, iss/aud/exp/nbf/nonce) |
+| XML NF-e | `fast-xml-parser` |
+| PDF (fase 3) | a confirmar — ver pergunta 6 |
+| Testes | Vitest, `pg` contra Postgres (local no CI e branch `testes` do Neon), Playwright |
+| Gerenciador | **bun** (como a referência, com `minimumReleaseAge` de 24 h) — ver pergunta 5 |
+
+Fontes **Sora** e **Manrope** servidas do próprio domínio (`public/fonts`, licença OFL), para a CSP poder ser `font-src 'self'`.
+
+## 3. Estrutura de pastas
+
+```
+.
+├─ .github/
+│  ├─ workflows/ ci.yml · deploy.yml · backup.yml · restauracao.yml
+│  └─ dependabot.yml
+├─ db/
+│  ├─ migrations/            0001_papeis_e_funcoes.sql, 0002_usuarios_sessoes_auditoria.sql, …
+│  ├─ seed/testes.sql        dados de exemplo (só branch testes)
+│  └─ testes/                testes de banco (RLS, sem DELETE, auditoria, período fechado)
+├─ docs/ PLANO.md · DECISOES.md · SEGURANCA.md · OPERACAO.md · ENTRA-ID.md (passo a passo do registro)
+├─ e2e/                      Playwright
+├─ public/ fonts/ · favicon.ico · robots.txt
+├─ referencia/event-sustain-hub/   (somente leitura; fora do lint/typecheck/semgrep)
+├─ scripts/ migrar.ts · verificar-build.ts (falha se DEV_LOGIN) · backup/ (pg_dump+age+graph)
+├─ src/
+│  ├─ components/ui/         shadcn (copiados da referência, só os usados)
+│  ├─ components/            app-shell, seletor-competencia, notifications-bell, kpi-card, field,
+│  │                         kpi-tile, data-table (filtros/busca/paginação), dinheiro, estados
+│  │                         (carregando/vazio/erro), file-uploader, anexos-lista
+│  ├─ integrations/
+│  │  ├─ entra/              oidc.server.ts (arctic + jose), grupos.ts
+│  │  ├─ graph/              token.server.ts, sharepoint.server.ts (pastas, upload, download, metadados)
+│  │  └─ db/                 pool.server.ts, transacao.server.ts (contexto RLS)
+│  ├─ lib/
+│  │  ├─ dominio/            regras puras: dinheiro, cpf-cnpj, partidas (motor), aprovacao,
+│  │  │                      nome-arquivo, ofx, extrato-csv, nfe-xml, magic-bytes, competencia, conciliacao
+│  │  ├─ server/             sessao.server.ts, middleware.server.ts (exigirSessao/exigirPerfil),
+│  │  │                      auditoria.server.ts, alertas.server.ts, rate-limit.server.ts, log.server.ts
+│  │  ├─ *.functions.ts      createServerFn por área: cadastros, titulos, aprovacoes, baixas,
+│  │  │                      lancamentos, bancos, caixa-entrada, periodos, exportacoes, relatorios,
+│  │  │                      auditoria, alertas, admin, painel, sessao
+│  │  ├─ auth-context.tsx    usuário/perfis vindos do servidor (sem token no cliente)
+│  │  ├─ competencia-context.tsx
+│  │  ├─ error-capture.ts · error-page.ts (com a marca Embrasca) · utils.ts · formatos.ts
+│  ├─ rotinas/               caixa-entrada.ts, alertas.ts, resumo-semanal.ts (Cron)
+│  ├─ routes/                (ver seção 5)
+│  ├─ server.ts · start.ts · router.tsx · styles.css
+├─ .dev.vars.example · .gitignore · wrangler.jsonc · vite.config.ts · tsconfig.json
+└─ README.md
+```
+
+## 4. Modelo de dados
+
+Convenções: `id uuid default gen_random_uuid()`, `criado_em/atualizado_em timestamptz`, `criado_por/atualizado_por uuid → usuarios` (preenchidos por trigger a partir de `app.user_id`), dinheiro `numeric(14,2)`, competência `date` (sempre dia 1 do mês, com CHECK), enums Postgres em português.
+
+### 4.1 Papéis e funções auxiliares (migration 0001)
+- `app_owner` (dono), `app_runtime` (NOBYPASSRLS), `app_backup` (SELECT + BYPASSRLS, sem escrita).
+- `usuario_atual() → uuid` (`current_setting('app.user_id', true)`), `perfis_atuais() → text[]`, `tem_perfil(p text) → bool`, `tem_algum_perfil(text[]) → bool`, `eh_sistema() → bool` (perfil `sistema`, usado só pelas rotinas Cron).
+- `periodo_aberto(competencia date) → bool`.
+- Trigger genérico `carimbar()` (criado/atualizado por/em) e `auditar()` (SECURITY DEFINER, grava antes/depois em JSONB, IP e user-agent de `app.ip`/`app.user_agent`).
+- Trigger genérico `proibir_exclusao()` em tabelas financeiras (além de não haver GRANT DELETE).
+
+### 4.2 Tabelas
+
+| Tabela | Campos principais | Observações / garantias |
+|---|---|---|
+| `usuarios` | oid_entra (único), nome, email, perfis `perfil[]`, ativo, ultimo_login_em | sincronizada a cada login; perfil vem só do Entra |
+| `sessoes` | id_hash (SHA-256 do ID do cookie), usuario_id, criada_em, ultimo_uso_em, expira_absoluta_em, ip, user_agent, encerrada_em | acesso só por funções SECURITY DEFINER (`sessao_criar/validar/encerrar`); cookie guarda o ID bruto, banco só o hash |
+| `auditoria` | acao, entidade, entidade_id, antes, depois, usuario_id, ip, user_agent, criado_em | runtime: só INSERT/SELECT; trigger impede UPDATE/DELETE até pelo dono |
+| `configuracoes` | chave, valor jsonb | limite de aprovação, N dias parceiro novo, N dias dados bancários, horário comercial, contas padrão (clientes, fornecedores, juros, multa, descontos, tarifas, rendimentos, impostos a recolher) |
+| `contas_contabeis` | codigo_reduzido, classificacao, descricao, natureza D/C, tipo analitica/sintetica, conta_pai_id, ativa | únicos: código e classificação |
+| `centros_custo` | codigo, nome, responsavel, ativo | |
+| `categorias` | nome, tipo (receita/despesa/imposto/transferencia/investimento), conta_contabil_id **NOT NULL**, centro_custo_padrao_id, exige_documento_fiscal, ativa | FK + trigger: conta precisa ser analítica e ativa |
+| `tipos_retencao` | codigo (IRRF, ISS, INSS, PIS, COFINS, CSLL), conta_a_recolher_id, conta_a_recuperar_id | |
+| `parceiros` | tipo_pessoa, cpf_cnpj (único, CHECK de dígitos via função), razao_social, nome_fantasia, papel (cliente/fornecedor/ambos), banco, agencia, conta, pix_tipo, pix_chave, retencoes `text[]`, conta_contabil_id, ativo, cadastrado_em | |
+| `parceiros_historico_bancario` | parceiro_id, antes, depois, alterado_por, alterado_em, confirmado_por, confirmado_em | gerado por trigger quando muda banco/agência/conta/PIX |
+| `contas_bancarias` | banco, agencia, conta, tipo (corrente/aplicacao/caixa), conta_contabil_id, saldo_inicial, data_corte, ativa | |
+| `periodos` | competencia (única), situacao (aberto/em_fechamento/fechado), fechado_por, fechado_em, aprovado_por | |
+| `periodos_reaberturas` | periodo_id, justificativa (NOT NULL, min. 20 caracteres), reaberto_por, reaberto_em | |
+| `titulos` | natureza (pagar/receber), parceiro_id, numero_documento, tipo_documento, competencia, emissao, vencimento, valor_bruto, valor_retencoes, valor_liquido (CHECK = bruto − retenções), categoria_id, centro_custo_id, descricao, situacao, motivo_cancelamento, origem (manual/caixa_entrada), caixa_entrada_id | trigger de período fechado; CHECK situacao='cancelado' ⇒ motivo; `pendente_documento` é **coluna calculada/visão**, não situação |
+| `titulo_retencoes` | titulo_id, tipo_retencao_id, base, aliquota, valor | |
+| `parcelas` | titulo_id, numero, vencimento, valor, valor_pago, situacao | soma das parcelas = valor líquido (trigger deferido) |
+| `aprovacoes` | titulo_id, motivos_exigencia `text[]` (limite, parceiro_novo, dados_bancarios_alterados), solicitada_por/em, decisao (pendente/aprovado/recusado), aprovador_id, motivo_decisao, decidida_em | CHECK/trigger: aprovador ≠ criador do título e ≠ quem alterou dados bancários; recusa exige motivo |
+| `baixas` | parcela_id, data_efetiva, conta_bancaria_id, valor_principal, juros, multa, desconto, tarifa, valor_total, comprovante_anexo_id, situacao (rascunho/concluida/estornada), estorno_de_id | concluir exige comprovante (CHECK); título a pagar com aprovação exigida só baixa se aprovado (trigger) |
+| `transferencias` | conta_origem_id, conta_destino_id, data, valor, comprovante_anexo_id | |
+| `extratos` | conta_bancaria_id, formato (ofx/csv), arquivo_hash (único por conta), periodo_inicio/fim, saldo_final, anexo_id | |
+| `extrato_linhas` | extrato_id, data, valor (±), descricao, documento, fitid, hash_linha (único por conta) | |
+| `conciliacoes` | extrato_linha_id, baixa_id \| lancamento_id \| transferencia_id, tipo (sugerida/confirmada), confirmada_por | uma linha → no máximo um vínculo ativo |
+| `lancamentos` | data, competencia, historico, origem (titulo/baixa/transferencia/extrato/ajuste/estorno), origem_id, documento, tipo (automatico/ajuste/estorno), estorno_de_id, lote_exportacao_id | trigger de período fechado; `ajuste` só com perfil contador (RLS) |
+| `partidas` | lancamento_id, conta_contabil_id, centro_custo_id, natureza D/C, valor (> 0), historico | trigger: conta analítica e ativa; **CONSTRAINT TRIGGER DEFERRABLE INITIALLY DEFERRED** soma D = soma C por lançamento no COMMIT |
+| `anexos` | entidade, entidade_id, tipo_documento, pasta_id, graph_item_id, nome_original, nome_armazenado, tamanho, sha256, mime, enviado_por | `graph_item_id` nunca é selecionado por funções que respondem ao navegador |
+| `pastas_sharepoint` | caminho (único), ano, mes, tipo, graph_item_id, somente_leitura | |
+| `caixa_entrada` | graph_item_id, nome, sha256, recebido_em, situacao (novo/rascunho_criado/descartado/quarentena), titulo_id, detalhes jsonb | |
+| `regras_alerta`, `alertas`, `alertas_vistos` | tipo, ativa, canais (teams/email/sino), parametros · ocorrências com severidade, entidade, mensagem · visto por usuário | |
+| `layouts_exportacao` | nome, formato (csv/txt), separador, colunas jsonb, padrao | layout CSV padrão incluso |
+| `exportacoes` | competencia, layout_id, arquivo_sha256, anexo_id, gerado_por, gerado_em, qtd_lancamentos | |
+| `execucoes_rotina` | rotina (caixa_entrada, alertas, resumo, backup, restauracao), inicio, fim, status, mensagem | painel de saúde |
+
+**Permissões do `app_runtime`**: SELECT/INSERT/UPDATE nas tabelas de negócio (sujeito a RLS forçado), **sem DELETE** em nenhuma tabela financeira, **só INSERT/SELECT** em `auditoria`, nenhum acesso direto a `sessoes` (só via funções).
+
+## 5. Rotas
+
+### Públicas
+| Rota | Descrição |
+|---|---|
+| `/entrar` | Tela com a marca e botão "Entrar com Microsoft" |
+| `/auth/microsoft` | Gera state, nonce e PKCE (cookies curtos `__Host-`), redireciona ao Entra |
+| `/auth/callback` | Valida state, troca código, valida ID token (jose), checa grupos, cria sessão, audita |
+| `/auth/sair` | Encerra sessão, audita, redireciona ao logout da Microsoft |
+| `/auth/dev` | **Só existe** com `APP_ENV=development` e `DEV_LOGIN=true` (escolha de perfil de teste) |
+| `/sem-acesso` | Usuário autenticado fora dos 4 grupos |
+| `/robots.txt` | `Disallow: /` |
+| `/api/saude` | 200/503 com `{status}` apenas (banco + Graph), sem detalhes |
+
+### Autenticadas (`_authenticated`) — perfis com acesso
+| Rota | Fin | Apr | Cont | TI |
+|---|:-:|:-:|:-:|:-:|
+| `/` Painel | ✔ | ✔ | ✔ | — (vai para `/admin/saude`) |
+| `/cadastros/plano-de-contas` (+ importação CSV) | ver | ver | ✔ | — |
+| `/cadastros/categorias` | ✔ | ver | ✔ | — |
+| `/cadastros/centros-de-custo` | ✔ | ver | ✔ | — |
+| `/cadastros/parceiros`, `/cadastros/parceiros/$id` | ✔ | ver | ver | — |
+| `/cadastros/contas-bancarias` | ✔ | ver | ver | — |
+| `/titulos/pagar`, `/titulos/receber`, `/titulos/novo`, `/titulos/$id` | ✔ | ver | ver | — |
+| `/aprovacoes` | ver | ✔ | ver | — |
+| `/bancos/extratos`, `/bancos/conciliacao/$contaId`, `/bancos/transferencias` | ✔ | ver | ver | — |
+| `/caixa-entrada` | ✔ | — | — | — |
+| `/lancamentos`, `/lancamentos/$id` | ver | ver | ✔ | — |
+| `/lancamentos/ajuste` | — | — | ✔ | — |
+| `/fechamento` | iniciar | aprovar/reabrir | reabrir | — |
+| `/exportacoes` | ver | ver | ✔ | — |
+| `/relatorios/*` (balancete, razao, diario, aging, fluxo-caixa, dre, retencoes, conciliacao) | ✔ | ✔ | ✔ | — |
+| `/auditoria` | — | ✔ | ✔ | ✔ |
+| `/alertas` (lista completa do sino) | ✔ | ✔ | ✔ | ✔ |
+| `/admin/usuarios`, `/admin/alertas`, `/admin/limites`, `/admin/integracoes`, `/admin/saude` | — | ver limites | — | ✔ |
+
+### API (server routes)
+| Rota | Uso |
+|---|---|
+| `POST /api/anexos` | upload multipart (sessão + perfil + Origin + rate limit + 20 MB + extensão + magic bytes) |
+| `GET /api/anexos/$id` | download por streaming do Graph, conferindo sessão e permissão |
+| `GET /api/exportacoes/$id` | download do arquivo do contador |
+| `GET /api/relatorios/$tipo` | `?formato=csv|pdf&competencia=AAAA-MM` |
+| `GET /api/saude` | monitor externo |
+
+Toda rota de API sem sessão → **401** (testado).
+
+## 6. Matriz de autorização (servidor + RLS)
+
+| Ação | financeiro | aprovador | contador | ti |
+|---|:-:|:-:|:-:|:-:|
+| Ler dados financeiros | ✔ | ✔ | ✔ | ✘ |
+| Cadastros (parceiros, contas bancárias) | ✔ | ✘ | ✘ | ✘ |
+| Plano de contas, categorias/de-para, centros de custo | ✔ (exceto plano de contas) | ✘ | ✔ | ✘ |
+| Títulos, parcelas, baixas, transferências, conciliação, anexos | ✔ | ✘ | ✘ | ✘ |
+| Aprovar/recusar pagamento | ✘ | ✔ (nunca o próprio título nem quem alterou dados bancários) | ✘ | ✘ |
+| Lançamento de ajuste / estorno de ajuste | ✘ | ✘ | ✔ | ✘ |
+| Iniciar fechamento | ✔ | ✘ | ✔ | ✘ |
+| Aprovar fechamento | ✘ | ✔ | ✘ | ✘ |
+| Reabrir período (justificativa) | ✘ | ✔ | ✔ | ✘ |
+| Exportar para o contador | ✘ | ✘ | ✔ | ✘ |
+| Auditoria | ✘ | ✔ | ✔ | ✔ |
+| Admin (integrações, regras de alerta, limites, saúde) | ✘ | ✘ | ✘ | ✔ |
+
+Um usuário pode estar em mais de um grupo; as permissões se somam, **exceto** a segregação de funções por registro (quem criou/alterou não aprova).
+
+## 7. Motor de lançamentos (resumo)
+
+Função pura `gerarPartidas(evento, contasConfiguradas) → Partida[]`, uma por tipo de evento; o servidor grava cabeçalho + partidas na mesma transação; o banco confere o balanceamento no COMMIT.
+
+| Evento | Débito | Crédito |
+|---|---|---|
+| Título a receber (competência) | Clientes (parceiro ou genérica) — líquido; Retenções a recuperar — retenções | Conta da categoria — bruto |
+| Título a pagar (competência) | Conta da categoria — bruto | Fornecedores — líquido; Retenções a recolher — retenções |
+| Recebimento | Banco — total recebido; Descontos concedidos; Tarifa | Clientes — principal; Juros/multa recebidos |
+| Pagamento | Fornecedores — principal; Juros/multa pagos (desp. financeira); Tarifa (desp. bancária) | Banco — total; Descontos obtidos (receita financeira) |
+| Transferência entre contas | Conta destino | Conta origem |
+| Guia de imposto provisionada | Impostos a recolher | Banco |
+| Linha só do extrato (tarifa, IOF, rendimento) | conforme a categoria escolhida | Banco (ou inverso) |
+| Cancelamento / edição de título já lançado | **estorno** do lançamento original (+ novo lançamento, na edição) | |
+| Ajuste (contador) | livre, balanceado, marcado `ajuste` | |
+
+Histórico legível gerado pelo sistema, ex.: `Rec. NF 123 – Cliente X`, com link para a origem.
+
+## 8. Fases
+
+### Fase 1 — base, identidade, banco e documentos (até **04/12**)
+1. ⬜ Projeto base: `package.json` com versões fixadas, Vite explícito, `wrangler.jsonc` (envs `testes`/`producao`, observabilidade, cron, rate limit), tsconfig estrito, ESLint/Prettier, `.gitignore`, `.dev.vars.example`.
+2. ⬜ Visual: `styles.css` da referência, fontes locais, componentes shadcn usados, `AppShell` adaptado (marca "Embrasca Financeiro", seletor de competência com Aberto/Fechado, sino, menu do usuário com iniciais, rodapé com ambiente), `KpiCard`, `Field`, `KpiTile`, estados, página de erro com a marca, 404.
+3. ⬜ `src/server.ts`: cabeçalhos (HSTS, CSP com nonce, nosniff, Referrer-Policy, frame-ancestors, Permissions-Policy, X-Robots-Tag), verificação de `Origin` em mutações, captura de erro, handler `scheduled` (esqueleto).
+4. ⬜ Migrations 0001–0004: papéis, funções auxiliares, `usuarios`, `sessoes`, `auditoria`, `configuracoes`, `contas_contabeis`, `centros_custo`, `categorias`, `tipos_retencao`, `parceiros` (+ histórico bancário), `contas_bancarias`, `periodos` (+ reaberturas), `anexos`, `pastas_sharepoint`, `execucoes_rotina`, `alertas` (estrutura); RLS forçado; triggers de carimbo, auditoria e proibição de exclusão. Runner `scripts/migrar.ts`.
+5. ⬜ Login Entra ID: `/auth/microsoft`, `/auth/callback`, `/auth/sair`, `/sem-acesso`, sincronização de usuário, sessão com expiração 30 min/10 h, auditoria de login/falha/logout, login de teste só em dev + verificação de build.
+6. ⬜ Middleware `exigirSessao`/`exigirPerfil`, transação com contexto RLS, `auth-context` sem tokens no cliente.
+7. ⬜ Graph: token app-only com cache, criação da estrutura de pastas, nome padronizado, upload (≤4 MB PUT; >4 MB upload session), metadados de coluna, `POST /api/anexos`, `GET /api/anexos/$id`, tela `/admin/integracoes`.
+8. ⬜ CI: lint, typecheck, Vitest, testes de banco (Postgres em serviço do Actions), gitleaks, Semgrep, `npm audit`/`bun audit`, Dependabot.
+9. ⬜ Testes: CPF/CNPJ, nome de arquivo, magic bytes, sessão (expiração), RLS por perfil, sem DELETE, auditoria só inclusão.
+
+### Fase 2 — operação financeira (até **11/12**)
+1. ⬜ Migrations: `titulos`, `titulo_retencoes`, `parcelas`, `aprovacoes`, `baixas`, `transferencias`, `lancamentos`, `partidas`, `extratos`, `extrato_linhas`, `conciliacoes`, `caixa_entrada`, com triggers (balanceamento deferido, conta analítica, período fechado, de-para obrigatório, aprovação antes da baixa, comprovante obrigatório).
+2. ⬜ Telas de cadastros (com importação CSV do plano de contas e validação de CPF/CNPJ).
+3. ⬜ Contas a pagar/receber: criar, editar enquanto aberto, parcelar, cancelar com motivo, anexar, "pendente de documento".
+4. ⬜ Aprovação: regras (limite, parceiro novo, dados bancários recentes), tela do aprovador, segregação de funções.
+5. ⬜ Baixas (parcial; juros, multa, desconto, tarifa separados; comprovante obrigatório) e transferências.
+6. ⬜ Motor de lançamentos automáticos + tela de lançamentos + ajuste do contador + estorno.
+7. ⬜ Extratos OFX/CSV (mapeamento de colunas, hash anti-duplicidade), sugestões de conciliação (valor, ±3 dias, documento), lançamento direto de linhas só do extrato, saldo sistema × extrato.
+8. ⬜ Caixa de entrada: Cron a cada 15 min, leitura de XML NF-e/NFS-e, título em rascunho, quarentena.
+9. ⬜ Painel com KPIs reais.
+10. ⬜ Testes: partidas de cada evento, débito = crédito, período fechado, de-para, regras de aprovação, parser OFX, parser NF-e.
+
+### Fase 3 — fechamento, saídas, operação (até **17/12**)
+1. ⬜ Fechamento: checklist automático, aprovação, bloqueio, exportação e relatórios gravados em `Fechamento`, pasta do mês somente leitura, reabertura com justificativa.
+2. ⬜ Exportação com `layouts_exportacao` (CSV padrão), hash e registro.
+3. ⬜ Relatórios (tela + CSV + PDF): balancete, razão, diário, aging, fluxo de caixa, DRE por centro de custo, retenções, conciliação.
+4. ⬜ Alertas em tempo real (Teams webhook e/ou e-mail Graph), sino com "marcar como visto", resumo semanal por Cron, telas admin de regras e limites.
+5. ⬜ `/api/saude`, `/admin/saude`, logs estruturados.
+6. ⬜ Backup diário (pg_dump → age → SharePoint `_Backups`, retenção 30 diários/12 mensais) e restauração mensal em branch temporária com verificações; alerta em falha.
+7. ⬜ Documentação: README, OPERACAO (deploy, restauração, bloquear usuário, rotação de segredos, incidentes/ANPD), SEGURANCA (OWASP Top 10 item a item), DECISOES.
+8. ⬜ Playwright completo: navegação por perfil, acesso negado, 401 em todas as APIs, download negado, "venda a prazo" e "despesa com juros" até o balancete, golpe do PIX barrado; seed de um mês.
+9. ⬜ Revisão de segurança final com relatório.
+
+**Ordem de corte se apertar** (com aviso antecipado): primeiro DRE/aging/retenções e PDF dos relatórios (mantendo CSV), depois a caixa de entrada automática. Nunca: segurança, auditoria, backup, motor contábil.
+
+## 9. O que eu preciso de você (bloqueios externos)
+
+| Item | Quando é necessário |
+|---|---|
+| Registro do app no Entra ID (client id/secret, redirect URI, grupos, claim `groups` "atribuídos ao aplicativo", política de Acesso Condicional exigindo MFA) — vou entregar `docs/ENTRA-ID.md` com o passo a passo | Fase 1, para testar login real (até lá, login de teste em dev) |
+| Concessão `Sites.Selected` no site "Financeiro" (comando PowerShell/Graph que vou documentar) e o `GRAPH_SITE_ID` | Fase 1, para testar SharePoint real |
+| Conta Cloudflare (Workers, rota `financeiro.embrasca.com.br`) e token para o deploy no GitHub | Fim da fase 1 |
+| Projeto Neon com branches `testes` e `producao` (posso criar pela integração Neon disponível nesta sessão, se você autorizar) | Fase 1 |
+| Plano de contas do escritório e layout de exportação real | Fase 2/3 (até lá, plano e layout de exemplo) |
+| Webhook do Teams e caixa de envio para alertas | Fase 3 |
+| Chave pública `age` para o backup (a privada fica com você, fora do repositório) | Fase 3 |
