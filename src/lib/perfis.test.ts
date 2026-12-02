@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACOES, pode, perfisDosGrupos, podeEnviarAnexo, type Acao } from "./perfis";
+import { ACOES, pode, perfisDasFuncoes, podeEnviarAnexo, type Acao } from "./perfis";
 
 describe("matriz de ações", () => {
   it("ti só lê e administra — nunca lança, aprova, exporta ou fecha", () => {
@@ -44,10 +44,14 @@ describe("matriz de ações", () => {
   });
 });
 
-describe("grupos do Entra ID → perfis", () => {
-  it("ignora grupos desconhecidos e configuração ausente", () => {
-    expect(perfisDosGrupos(["a", "b"], { financeiro: "a", ti: undefined })).toEqual(["financeiro"]);
-    expect(perfisDosGrupos([], { financeiro: "a" })).toEqual([]);
+describe("funções de aplicativo do Entra ID → perfis", () => {
+  it("aceita só os quatro valores, sem diferenciar maiúsculas", () => {
+    expect(perfisDasFuncoes(["Financeiro", "aprovador", "admin", 42])).toEqual([
+      "financeiro",
+      "aprovador",
+    ]);
+    expect(perfisDasFuncoes([])).toEqual([]);
+    expect(perfisDasFuncoes(["sistema"])).toEqual([]);
   });
 });
 

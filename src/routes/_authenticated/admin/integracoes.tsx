@@ -165,11 +165,7 @@ function Integracoes() {
                   valor={d.entra.configurado ? "Configurado" : "Faltam variáveis"}
                   ok={d.entra.configurado}
                 />
-                <Info
-                  rotulo="Grupos mapeados"
-                  valor={`${d.entra.grupos} de 4`}
-                  ok={d.entra.grupos === 4}
-                />
+                <Info rotulo="Perfis" valor="Funções de aplicativo (por pessoa)" />
               </CardContent>
             </Card>
             <Card className="rounded-2xl shadow-soft">

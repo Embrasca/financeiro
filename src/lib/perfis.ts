@@ -48,16 +48,16 @@ export function pode(perfis: readonly string[] | undefined | null, acao: Acao): 
   return (ACOES[acao] as readonly string[]).some((p) => perfis.includes(p));
 }
 
-/** Converte os grupos do token do Entra ID em perfis. */
-export function perfisDosGrupos(
-  grupos: readonly string[],
-  mapa: { financeiro?: string; aprovador?: string; contador?: string; ti?: string },
-): Perfil[] {
-  const conjunto = new Set(grupos.map((g) => g.toLowerCase()));
-  return PERFIS.filter((p) => {
-    const id = mapa[p];
-    return !!id && conjunto.has(id.toLowerCase());
-  });
+/**
+ * Converte as Funções de aplicativo (claim `roles` do token) em perfis.
+ * No Entra, cada pessoa é atribuída ao aplicativo com uma ou mais funções
+ * cujo *Valor* é exatamente: financeiro, aprovador, contador ou ti.
+ */
+export function perfisDasFuncoes(funcoes: readonly unknown[]): Perfil[] {
+  const conjunto = new Set(
+    funcoes.filter((f): f is string => typeof f === "string").map((f) => f.trim().toLowerCase()),
+  );
+  return PERFIS.filter((p) => conjunto.has(p));
 }
 
 /** Entidades que podem receber anexo (espelha o CHECK e a política RLS de `anexos`). */

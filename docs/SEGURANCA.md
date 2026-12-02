@@ -63,8 +63,9 @@
 |---|---|---|
 | Sem senha própria: só Entra ID (OIDC, code + PKCE) | `src/integrations/entra/oidc.server.ts` | ✅ |
 | ID token validado: assinatura (JWKS do tenant), `iss`, `aud`, `exp`/`nbf`, `nonce`, `state`, `tid` | idem | ✅ testado (`oidc.test.ts`) |
-| MFA exigido por Acesso Condicional; recusa se `amr` não tiver `mfa` | `docs/ENTRA-ID.md` §4 | ✅ (configuração no Entra pendente) |
-| Usuário fora dos 4 grupos → "Sem acesso" | `routes/auth/callback.ts` | ✅ |
+| Acesso só para pessoas liberadas no aplicativo (atribuição obrigatória), perfil por Função de aplicativo | `docs/ENTRA-ID.md` §3, `perfisDasFuncoes` | ✅ testado |
+| Segundo fator obrigatório: Microsoft Authenticator (força de autenticação); recusa se `amr` não tiver `mfa` | `docs/ENTRA-ID.md` §4 | ✅ (política no Entra pendente) |
+| Pessoa liberada mas sem função → "Sem acesso"; tela *Acessos* com o motivo de cada falha | `routes/auth/callback.ts`, `admin/acessos.tsx` | ✅ |
 | Sessão: 30 min sem uso, 10 h no máximo, validada no banco | `sessao_validar` | ✅ testado |
 | Logout encerra a sessão e sai da Microsoft | `routes/auth/sair.ts` (somente POST) | ✅ |
 | Rate limiting em login e upload | bindings `LIMITE_LOGIN`/`LIMITE_UPLOAD` + regra de WAF | ✅ (regra de WAF a configurar) |

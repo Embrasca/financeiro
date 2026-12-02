@@ -11,6 +11,7 @@ import {
   HandCoins,
   HardDrive,
   HeartPulse,
+  KeyRound,
   Inbox,
   Landmark,
   LayoutDashboard,
@@ -160,6 +161,7 @@ const NAV: ItemNav[] = [
   },
   { tipo: "secao", rotulo: "Controle" },
   { to: "/alertas", rotulo: "Alertas", icone: ShieldCheck },
+  { to: "/admin/acessos", rotulo: "Acessos (logins)", icone: KeyRound, acao: "auditoria.ver" },
   {
     to: "/auditoria",
     rotulo: "Auditoria",

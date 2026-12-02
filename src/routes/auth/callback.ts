@@ -56,7 +56,7 @@ export const Route = createFileRoute("/auth/callback")({
             await registrarAcesso(
               "acesso_negado",
               usuarioId,
-              { motivo: "fora_dos_grupos" },
+              { motivo: "sem_funcao_atribuida" },
               ip,
               userAgent,
             );

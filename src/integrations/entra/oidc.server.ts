@@ -7,7 +7,7 @@
  */
 import { generateCodeVerifier, generateState, MicrosoftEntraId } from "arctic";
 import { createRemoteJWKSet, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from "jose";
-import { perfisDosGrupos, type Perfil } from "@/lib/perfis";
+import { perfisDasFuncoes, type Perfil } from "@/lib/perfis";
 import { exigir } from "@/lib/server/env.server";
 import { hmac, hmacConfere } from "@/lib/server/sessao.server";
 
@@ -86,7 +86,6 @@ export interface IdentidadeEntra {
   oid: string;
   nome: string;
   email: string;
-  grupos: string[];
   perfis: Perfil[];
 }
 
@@ -101,7 +100,6 @@ export interface OpcoesVerificacao {
   clientId: string;
   nonce: string;
   jwks: JWTVerifyGetKey;
-  grupos: { financeiro?: string; aprovador?: string; contador?: string; ti?: string };
   agora?: Date;
 }
 
@@ -131,13 +129,8 @@ export async function verificarIdToken(
   const amr = payload.amr;
   if (Array.isArray(amr) && !amr.includes("mfa")) throw new FalhaLogin("sem_mfa");
 
-  // Excesso de grupos: o app deve emitir só os grupos atribuídos (DECISOES D05).
-  if ((payload as { _claim_names?: { groups?: string } })._claim_names?.groups) {
-    throw new FalhaLogin("excesso_de_grupos");
-  }
-  const grupos = Array.isArray(payload.groups)
-    ? (payload.groups as unknown[]).filter((g): g is string => typeof g === "string")
-    : [];
+  // Perfis: Funções de aplicativo atribuídas à pessoa no Entra (DECISOES D35).
+  const funcoes = Array.isArray(payload.roles) ? (payload.roles as unknown[]) : [];
   const email = String(payload.email ?? payload.preferred_username ?? "").toLowerCase();
   const nome = String(payload.name ?? email ?? "Usuário");
 
@@ -145,8 +138,7 @@ export async function verificarIdToken(
     oid: String(payload.oid),
     nome: nome.slice(0, 200),
     email: email.slice(0, 320),
-    grupos,
-    perfis: perfisDosGrupos(grupos, o.grupos),
+    perfis: perfisDasFuncoes(funcoes),
   };
 }
 
@@ -165,12 +157,6 @@ export async function concluirLogin(code: string, estado: EstadoOidc): Promise<I
     clientId: exigir("ENTRA_CLIENT_ID"),
     nonce: estado.nonce,
     jwks: jwksDoTenant(tenant),
-    grupos: {
-      financeiro: process.env.ENTRA_GROUP_FINANCEIRO,
-      aprovador: process.env.ENTRA_GROUP_APROVADORES,
-      contador: process.env.ENTRA_GROUP_CONTADOR,
-      ti: process.env.ENTRA_GROUP_TI,
-    },
   });
 }
 

@@ -81,7 +81,7 @@ function Entrar() {
 
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <ShieldCheck className="size-4 text-success" /> Sem senha própria: o acesso é controlado
-            pelos grupos do Entra ID.
+            pela TI no Microsoft Entra ID.
           </div>
         </div>
 

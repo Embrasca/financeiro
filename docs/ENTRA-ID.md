@@ -1,6 +1,6 @@
 # Configuração do Microsoft Entra ID e do SharePoint
 
-Passo a passo para quem administra o Microsoft 365 da Embrasca. Ao final, você terá os valores das variáveis `ENTRA_*` e `GRAPH_SITE_ID` (veja `.dev.vars.example`). **Nenhum valor secreto vai para o repositório**: use `wrangler secret put` (ver `docs/OPERACAO.md`).
+Passo a passo para quem administra o Microsoft 365 da Embrasca. Ao final, você terá os valores das variáveis `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_REDIRECT_URI` e `GRAPH_SITE_ID` (veja `.dev.vars.example`). **Nenhum valor secreto vai para o repositório**: use `wrangler secret put` (ver `docs/OPERACAO.md`).
 
 > Recomendação: crie **dois registros de aplicativo**, um para **Testes** (com redirect para o endereço de testes e `http://localhost:3000`) e outro para **Produção** (somente `https://financeiro.embrasca.com.br`). Assim, um segredo de testes vazado não abre a produção.
 
@@ -18,26 +18,43 @@ Passo a passo para quem administra o Microsoft 365 da Embrasca. Ao final, você 
 
 **Certificados e segredos › Novo segredo do cliente** (validade máxima de 12 meses; anote a data de renovação em `docs/OPERACAO.md`). Copie o **Valor** uma única vez → `ENTRA_CLIENT_SECRET`.
 
-## 3. Grupos e atribuição
+## 3. Quem pode entrar e com qual perfil (sem grupos)
 
-1. Crie (ou use) quatro grupos de segurança: **Financeiro**, **Aprovadores**, **Contador**, **TI**. Anote o **ID do objeto** de cada um → `ENTRA_GROUP_FINANCEIRO`, `ENTRA_GROUP_APROVADORES`, `ENTRA_GROUP_CONTADOR`, `ENTRA_GROUP_TI`.
-2. **Aplicativos empresariais › Embrasca Financeiro › Propriedades**: *Atribuição obrigatória?* = **Sim**.
-3. **Usuários e grupos › Adicionar atribuição**: atribua os quatro grupos. Convidados (B2B) entram pelos mesmos grupos.
-4. No registro do aplicativo › **Configuração de token › Adicionar declaração de grupos**: marque **Grupos atribuídos ao aplicativo** e, em *ID*, **ID do grupo**. Isso evita o "excesso de grupos" e dispensa permissões extras (docs/DECISOES.md D05).
-5. **Configuração de token › Adicionar declaração opcional › ID**: `email`.
+O acesso é concedido **pessoa por pessoa**, com o perfil escolhido na hora (Funções de aplicativo).
 
-Quem não está em nenhum dos quatro grupos é recusado (o sistema mostra "Sem acesso").
+1. **Registros de aplicativo › Embrasca Financeiro › Funções de aplicativo › Criar função**. Crie quatro, todas com *Tipos de membros permitidos* = **Usuários/Grupos** e *habilitada*:
 
-## 4. Segundo fator obrigatório (Acesso Condicional)
+   | Nome de exibição | Valor (exatamente assim) | Descrição |
+   |---|---|---|
+   | Financeiro | `financeiro` | Lança cadastros, títulos, baixas e conciliação |
+   | Aprovador | `aprovador` | Aprova pagamentos e o fechamento do mês |
+   | Contador | `contador` | Consulta, exporta e faz ajustes contábeis |
+   | TI | `ti` | Administra integrações; só consulta dados financeiros |
 
-**Proteção › Acesso Condicional › Nova política**:
-- Usuários: *Todos os usuários* (incluindo convidados), excluindo só as contas de emergência.
-- Recursos de destino: o aplicativo **Embrasca Financeiro**.
-- Conceder: **Exigir autenticação multifator** (de preferência, *Força da autenticação* resistente a phishing).
-- Sessão: *Frequência de entrada* de 10 horas (alinhado ao limite da sessão do sistema).
-- Ative a política (não deixe em "somente relatório").
+2. **Aplicativos empresariais › Embrasca Financeiro › Propriedades**: *Atribuição necessária?* = **Sim** (quem não estiver na lista é barrado pela própria Microsoft).
+3. **Usuários e grupos › Adicionar usuário/grupo**: escolha a **pessoa** e, em *Selecionar uma função*, o perfil. Para dar dois perfis à mesma pessoa, adicione-a duas vezes, uma com cada função. Convidados (o contador externo) entram do mesmo jeito.
+4. **Configuração do token**: a declaração `groups` não é mais usada (pode ser removida). Mantenha a declaração opcional `email` no token de ID.
+5. **Permissões de API**: além de `User.Read`, `email` e `Sites.Selected`, adicione as delegadas `openid` e `profile` e clique em **Conceder consentimento do administrador**.
 
-O sistema também recusa o login se o token informar métodos de autenticação sem MFA (docs/DECISOES.md D06).
+Para tirar o acesso de alguém: remova a pessoa em *Usuários e grupos*; a sessão no sistema também pode ser encerrada na hora (`docs/OPERACAO.md`).
+
+## 4. Microsoft Authenticator obrigatório (Acesso Condicional)
+
+1. **Proteção › Métodos de autenticação › Políticas › Microsoft Authenticator**: habilitado para todos (com *correspondência de números*).
+2. **Proteção › Métodos de autenticação › Forças de autenticação › Nova força**: nome `Somente Authenticator`, marcando **Senha + Microsoft Authenticator (notificação por push)** e **Microsoft Authenticator (entrada por telefone)**.
+3. **Proteção › Acesso Condicional › Nova política** `Embrasca Financeiro — Authenticator`:
+   - Usuários: **Todos os usuários** (inclui convidados), excluindo só as contas de emergência.
+   - Recursos de destino: o aplicativo **Embrasca Financeiro**.
+   - Conceder: **Exigir força da autenticação** › `Somente Authenticator`.
+   - Sessão: **Frequência de entrada** = 10 horas.
+   - Estado: **Ativado** (não "somente relatório").
+
+A política padrão da Microsoft "MFA for all users" aceita qualquer segundo fator (inclusive SMS); esta garante que seja o Authenticator. O sistema também recusa o login se o token indicar entrada sem segundo fator. Convidados precisam registrar o Authenticator na conta de convidado da Embrasca na primeira entrada.
+
+## Onde ver problemas de login
+
+- **No sistema** (perfis TI, Aprovador, Contador): *Controle › Acessos (logins)* mostra cada entrada, saída e falha, com o motivo e o que fazer.
+- **No Entra**: *Aplicativos empresariais › Embrasca Financeiro › Logs de entrada* — inclusive de quem foi barrado antes de chegar ao sistema (por não estar liberado ou não passar no Authenticator).
 
 ## 5. Permissão no SharePoint (Sites.Selected)
 
@@ -54,14 +71,6 @@ O sistema também recusa o login se o token informar métodos de autenticação 
 
 Nenhum link de compartilhamento é criado; os arquivos só são baixados pela rota protegida do sistema.
 
-## 6. Verificação automática
-
-Rode no PowerShell 7 (somente leitura; o login abre na janela da Microsoft) e envie a saída ao responsável técnico:
-
-```powershell
-./scripts/verificar-entra.ps1 -ClientId <id do app> -RedirectUris 'https://financeiro.embrasca.com.br/auth/callback' -GrupoFinanceiro <id> -GrupoAprovadores <id> -GrupoContador <id> -GrupoTI <id>
-```
-
-## 7. Envio de e-mail de alertas (Fase 3)
+## 6. Envio de e-mail de alertas (Fase 3)
 
 Se os alertas por e-mail usarem o Graph (`Mail.Send`, permissão de aplicativo), **restrinja** a permissão a uma única caixa de envio (Application Access Policy ou RBAC for Applications no Exchange Online). Detalhes em `docs/SEGURANCA.md`.

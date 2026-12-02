@@ -20,6 +20,7 @@ import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as AuthDevRouteImport } from './routes/auth/dev'
 import { Route as AuthMicrosoftRouteImport } from './routes/auth/microsoft'
 import { Route as AuthSairRouteImport } from './routes/auth/sair'
+import { Route as AuthenticatedAdminAcessosRouteImport } from './routes/_authenticated/admin/acessos'
 import { Route as AuthenticatedAdminIntegracoesRouteImport } from './routes/_authenticated/admin/integracoes'
 import { Route as ApiAnexosIndexRouteImport } from './routes/api/anexos/index'
 import { Route as ApiAnexosIdRouteImport } from './routes/api/anexos/$id'
@@ -79,6 +80,12 @@ const AuthSairRoute = AuthSairRouteImport.update({
   path: '/auth/sair',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAdminAcessosRoute =
+  AuthenticatedAdminAcessosRouteImport.update({
+    id: '/admin/acessos',
+    path: '/admin/acessos',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminIntegracoesRoute =
   AuthenticatedAdminIntegracoesRouteImport.update({
     id: '/admin/integracoes',
@@ -107,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/auth/dev': typeof AuthDevRoute
   '/auth/microsoft': typeof AuthMicrosoftRoute
   '/auth/sair': typeof AuthSairRoute
+  '/admin/acessos': typeof AuthenticatedAdminAcessosRoute
   '/admin/integracoes': typeof AuthenticatedAdminIntegracoesRoute
   '/api/anexos/$id': typeof ApiAnexosIdRoute
   '/api/anexos/': typeof ApiAnexosIndexRoute
@@ -122,6 +130,7 @@ export interface FileRoutesByTo {
   '/auth/microsoft': typeof AuthMicrosoftRoute
   '/auth/sair': typeof AuthSairRoute
   '/': typeof AuthenticatedIndexRoute
+  '/admin/acessos': typeof AuthenticatedAdminAcessosRoute
   '/admin/integracoes': typeof AuthenticatedAdminIntegracoesRoute
   '/api/anexos/$id': typeof ApiAnexosIdRoute
   '/api/anexos': typeof ApiAnexosIndexRoute
@@ -139,6 +148,7 @@ export interface FileRoutesById {
   '/auth/microsoft': typeof AuthMicrosoftRoute
   '/auth/sair': typeof AuthSairRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/_authenticated/admin/acessos': typeof AuthenticatedAdminAcessosRoute
   '/_authenticated/admin/integracoes': typeof AuthenticatedAdminIntegracoesRoute
   '/api/anexos/$id': typeof ApiAnexosIdRoute
   '/api/anexos/': typeof ApiAnexosIndexRoute
@@ -156,6 +166,7 @@ export interface FileRouteTypes {
     | '/auth/dev'
     | '/auth/microsoft'
     | '/auth/sair'
+    | '/admin/acessos'
     | '/admin/integracoes'
     | '/api/anexos/$id'
     | '/api/anexos/'
@@ -171,6 +182,7 @@ export interface FileRouteTypes {
     | '/auth/microsoft'
     | '/auth/sair'
     | '/'
+    | '/admin/acessos'
     | '/admin/integracoes'
     | '/api/anexos/$id'
     | '/api/anexos'
@@ -187,6 +199,7 @@ export interface FileRouteTypes {
     | '/auth/microsoft'
     | '/auth/sair'
     | '/_authenticated/'
+    | '/_authenticated/admin/acessos'
     | '/_authenticated/admin/integracoes'
     | '/api/anexos/$id'
     | '/api/anexos/'
@@ -284,6 +297,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSairRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/admin/acessos': {
+      id: '/_authenticated/admin/acessos'
+      path: '/admin/acessos'
+      fullPath: '/admin/acessos'
+      preLoaderRoute: typeof AuthenticatedAdminAcessosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/integracoes': {
       id: '/_authenticated/admin/integracoes'
       path: '/admin/integracoes'
@@ -312,6 +332,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAcessoNegadoRoute: typeof AuthenticatedAcessoNegadoRoute
   AuthenticatedAlertasRoute: typeof AuthenticatedAlertasRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+  AuthenticatedAdminAcessosRoute: typeof AuthenticatedAdminAcessosRoute
   AuthenticatedAdminIntegracoesRoute: typeof AuthenticatedAdminIntegracoesRoute
 }
 
@@ -319,6 +340,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAcessoNegadoRoute: AuthenticatedAcessoNegadoRoute,
   AuthenticatedAlertasRoute: AuthenticatedAlertasRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+  AuthenticatedAdminAcessosRoute: AuthenticatedAdminAcessosRoute,
   AuthenticatedAdminIntegracoesRoute: AuthenticatedAdminIntegracoesRoute,
 }
 

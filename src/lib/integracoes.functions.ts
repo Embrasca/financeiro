@@ -49,12 +49,6 @@ export const statusIntegracoes = createServerFn({ method: "GET" })
           a.ENTRA_CLIENT_SECRET &&
           a.ENTRA_REDIRECT_URI
         ),
-        grupos: [
-          a.ENTRA_GROUP_FINANCEIRO,
-          a.ENTRA_GROUP_APROVADORES,
-          a.ENTRA_GROUP_CONTADOR,
-          a.ENTRA_GROUP_TI,
-        ].filter(Boolean).length,
       },
       sharepoint: { configurado: !!a.GRAPH_SITE_ID },
       alertas: { teams: !!a.ALERT_TEAMS_WEBHOOK_URL, email: !!a.ALERT_MAIL_FROM },

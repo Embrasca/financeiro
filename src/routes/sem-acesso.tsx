@@ -14,9 +14,8 @@ function SemAcesso() {
         <ShieldOff className="mx-auto size-10 text-muted-foreground" />
         <h1 className="text-2xl font-display font-semibold tracking-tight">Sem acesso</h1>
         <p className="text-sm text-muted-foreground">
-          Sua conta Microsoft foi reconhecida, mas não pertence a nenhum dos grupos do Sistema
-          Financeiro (Financeiro, Aprovadores, Contador ou TI). Peça à TI para incluir você no grupo
-          adequado.
+          Sua conta Microsoft foi reconhecida, mas ainda não tem um perfil no Sistema Financeiro
+          (Financeiro, Aprovador, Contador ou TI). Peça à TI para liberar o seu acesso.
         </p>
         <Button asChild variant="outline">
           <a href="/entrar">Voltar ao login</a>
