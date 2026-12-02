@@ -40,7 +40,10 @@ export async function criarSessao(perfis: Perfil[], apelido = perfis.join("-") |
 }
 
 /** Executa fn numa transação do app_runtime com o contexto da sessão. */
-export async function comSessao<T>(hash: string | null, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
+export async function comSessao<T>(
+  hash: string | null,
+  fn: (c: pg.PoolClient) => Promise<T>,
+): Promise<T> {
   const c = await runtime().connect();
   try {
     await c.query("BEGIN");
@@ -58,7 +61,11 @@ export async function comSessao<T>(hash: string | null, fn: (c: pg.PoolClient) =
 }
 
 /** Como comSessao, para perfis: cria a sessão na hora. */
-export async function como<T>(perfis: Perfil[], fn: (c: pg.PoolClient) => Promise<T>, apelido?: string) {
+export async function como<T>(
+  perfis: Perfil[],
+  fn: (c: pg.PoolClient) => Promise<T>,
+  apelido?: string,
+) {
   const { hash } = await criarSessao(perfis, apelido);
   return comSessao(hash, fn);
 }
@@ -69,24 +76,38 @@ export async function falhaCom(p: Promise<unknown>, codigo: string) {
     await p;
   } catch (e) {
     const atual = (e as { code?: string }).code;
-    if (atual !== codigo) throw new Error(`Esperava SQLSTATE ${codigo}, veio ${atual}: ${(e as Error).message}`);
+    if (atual !== codigo) {
+      throw new Error(`Esperava SQLSTATE ${codigo}, veio ${atual}: ${(e as Error).message}`, {
+        cause: e,
+      });
+    }
     return;
   }
   throw new Error(`Esperava falha com SQLSTATE ${codigo}, mas a operação foi aceita.`);
 }
 
 let seq = 0;
-export const unico = (prefixo: string) => `${prefixo}${Date.now().toString(36)}${(seq++).toString(36)}`;
+export const unico = (prefixo: string) =>
+  `${prefixo}${Date.now().toString(36)}${(seq++).toString(36)}`;
 
 /** Cria uma conta contábil (como contador) e devolve o id. */
-export async function criarConta(opts: { tipo?: "analitica" | "sintetica"; natureza?: "D" | "C"; ativa?: boolean } = {}) {
+export async function criarConta(
+  opts: { tipo?: "analitica" | "sintetica"; natureza?: "D" | "C"; ativa?: boolean } = {},
+) {
   const cod = unico("C");
   const classe = `9.${Date.now() % 100000}.${seq++}`;
   return como(["contador"], async (c) => {
     const { rows } = await c.query<{ id: string }>(
       `INSERT INTO contas_contabeis (codigo_reduzido, classificacao, descricao, natureza, tipo, ativa)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-      [cod, classe, `Conta ${cod}`, opts.natureza ?? "D", opts.tipo ?? "analitica", opts.ativa ?? true],
+      [
+        cod,
+        classe,
+        `Conta ${cod}`,
+        opts.natureza ?? "D",
+        opts.tipo ?? "analitica",
+        opts.ativa ?? true,
+      ],
     );
     return rows[0]!.id;
   });

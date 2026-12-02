@@ -1,0 +1,90 @@
+/**
+ * Perfis e matriz de ações (docs/PLANO.md §6). Usado no servidor (autoridade)
+ * e no cliente (apenas para esconder botões — nunca como proteção).
+ */
+export const PERFIS = ["financeiro", "aprovador", "contador", "ti"] as const;
+export type Perfil = (typeof PERFIS)[number];
+
+export const ROTULO_PERFIL: Record<Perfil, string> = {
+  financeiro: "Financeiro",
+  aprovador: "Aprovador",
+  contador: "Contador",
+  ti: "TI",
+};
+
+const LEITURA: Perfil[] = ["financeiro", "aprovador", "contador", "ti"];
+
+export const ACOES = {
+  "financeiro.ler": LEITURA,
+  "plano_contas.editar": ["contador"],
+  "categorias.editar": ["financeiro", "contador"],
+  "centros_custo.editar": ["financeiro", "contador"],
+  "parceiros.editar": ["financeiro"],
+  "contas_bancarias.editar": ["financeiro"],
+  "titulos.editar": ["financeiro"],
+  "baixas.editar": ["financeiro"],
+  "conciliacao.editar": ["financeiro"],
+  "anexos.enviar": ["financeiro"],
+  "anexos.baixar": LEITURA,
+  "caixa_entrada.ver": ["financeiro", "ti"],
+  "pagamentos.aprovar": ["aprovador"],
+  "dados_bancarios.confirmar": ["aprovador"],
+  "lancamentos.ajuste": ["contador"],
+  "fechamento.iniciar": ["financeiro", "contador"],
+  "fechamento.aprovar": ["aprovador"],
+  "periodo.reabrir": ["aprovador", "contador"],
+  "exportacao.gerar": ["contador"],
+  "relatorios.ver": LEITURA,
+  "auditoria.ver": ["aprovador", "contador", "ti"],
+  "admin.ver": ["ti"],
+  "admin.limites.ver": ["ti", "aprovador"],
+  "admin.editar": ["ti"],
+} as const satisfies Record<string, readonly Perfil[]>;
+
+export type Acao = keyof typeof ACOES;
+
+export function pode(perfis: readonly string[] | undefined | null, acao: Acao): boolean {
+  if (!perfis) return false;
+  return (ACOES[acao] as readonly string[]).some((p) => perfis.includes(p));
+}
+
+/** Converte os grupos do token do Entra ID em perfis. */
+export function perfisDosGrupos(
+  grupos: readonly string[],
+  mapa: { financeiro?: string; aprovador?: string; contador?: string; ti?: string },
+): Perfil[] {
+  const conjunto = new Set(grupos.map((g) => g.toLowerCase()));
+  return PERFIS.filter((p) => {
+    const id = mapa[p];
+    return !!id && conjunto.has(id.toLowerCase());
+  });
+}
+
+/** Entidades que podem receber anexo (espelha o CHECK e a política RLS de `anexos`). */
+export const ENTIDADES_ANEXO = [
+  "titulo",
+  "baixa",
+  "transferencia",
+  "extrato",
+  "lancamento",
+  "parceiro",
+  "fechamento",
+  "exportacao",
+  "caixa_entrada",
+  "teste_integracao",
+] as const;
+export type EntidadeAnexo = (typeof ENTIDADES_ANEXO)[number];
+
+/** Quem envia cada tipo de anexo — mesma regra da política "anexos: inclusão por perfil e tipo". */
+export function podeEnviarAnexo(perfis: readonly string[], entidade: EntidadeAnexo): boolean {
+  const tem = (p: string) => perfis.includes(p);
+  if (tem("financeiro") && !["teste_integracao", "exportacao", "fechamento"].includes(entidade))
+    return true;
+  if (
+    (tem("contador") || tem("aprovador")) &&
+    ["exportacao", "fechamento", "lancamento"].includes(entidade)
+  )
+    return true;
+  if (tem("ti") && entidade === "teste_integracao") return true;
+  return false;
+}

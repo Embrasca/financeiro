@@ -9,7 +9,8 @@ const BANCO = "financeiro_teste";
 
 export function urls() {
   const admin = process.env.TEST_PG_ADMIN_URL;
-  if (!admin) throw new Error("Defina TEST_PG_ADMIN_URL (superusuário de um Postgres descartável).");
+  if (!admin)
+    throw new Error("Defina TEST_PG_ADMIN_URL (superusuário de um Postgres descartável).");
   const base = new URL(admin);
   const com = (usuario: string, senha: string) => {
     const u = new URL(base);
@@ -21,7 +22,7 @@ export function urls() {
   return {
     admin,
     dono: com("app_owner", "teste_owner"),
-    runtime: com("app_runtime", "teste_runtime"),
+    runtime: com("app_runtime", "local_runtime"),
   };
 }
 
@@ -46,7 +47,7 @@ export default async function preparar() {
   const c2 = new pg.Client({ connectionString: admin });
   await c2.connect();
   try {
-    await c2.query("ALTER ROLE app_runtime LOGIN PASSWORD 'teste_runtime'");
+    await c2.query("ALTER ROLE app_runtime LOGIN PASSWORD 'local_runtime'");
   } finally {
     await c2.end();
   }

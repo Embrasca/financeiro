@@ -22,7 +22,10 @@ async function criarParceiro(doc = CNPJ_VALIDO, apelido?: string) {
 describe("RLS por perfil", () => {
   it("sem sessão não lê nada e não grava nada", async () => {
     await criarConta();
-    const linhas = await comSessao(null, async (c) => (await c.query("SELECT * FROM contas_contabeis")).rowCount);
+    const linhas = await comSessao(
+      null,
+      async (c) => (await c.query("SELECT * FROM contas_contabeis")).rowCount,
+    );
     expect(linhas).toBe(0);
     await falhaCom(
       comSessao(null, (c) =>
@@ -34,23 +37,32 @@ describe("RLS por perfil", () => {
 
   it("hash de sessão inventado não concede acesso", async () => {
     await criarConta();
-    const linhas = await comSessao("f".repeat(64), async (c) =>
-      (await c.query("SELECT * FROM contas_contabeis")).rowCount,
+    const linhas = await comSessao(
+      "f".repeat(64),
+      async (c) => (await c.query("SELECT * FROM contas_contabeis")).rowCount,
     );
     expect(linhas).toBe(0);
   });
 
   it("ti lê dados financeiros mas não grava", async () => {
     await criarConta();
-    const n = await como(["ti"], async (c) => (await c.query("SELECT * FROM contas_contabeis")).rowCount);
+    const n = await como(
+      ["ti"],
+      async (c) => (await c.query("SELECT * FROM contas_contabeis")).rowCount,
+    );
     expect(n).toBeGreaterThan(0);
     await falhaCom(
-      como(["ti"], (c) => c.query(`INSERT INTO centros_custo (codigo, nome) VALUES ($1, 'TI')`, [unico("T")])),
+      como(["ti"], (c) =>
+        c.query(`INSERT INTO centros_custo (codigo, nome) VALUES ($1, 'TI')`, [unico("T")]),
+      ),
       "42501",
     );
     await falhaCom(
       como(["ti"], (c) =>
-        c.query(`INSERT INTO parceiros (tipo_pessoa, cpf_cnpj, razao_social, papel) VALUES ('fisica', $1, 'X', 'cliente')`, [CPF_VALIDO]),
+        c.query(
+          `INSERT INTO parceiros (tipo_pessoa, cpf_cnpj, razao_social, papel) VALUES ('fisica', $1, 'X', 'cliente')`,
+          [CPF_VALIDO],
+        ),
       ),
       "42501",
     );
@@ -90,10 +102,16 @@ describe("RLS por perfil", () => {
   it("auditoria: visível a aprovador, contador e ti; invisível ao financeiro", async () => {
     await criarConta();
     for (const perfil of ["aprovador", "contador", "ti"] as const) {
-      const n = await como([perfil], async (c) => (await c.query("SELECT 1 FROM auditoria LIMIT 1")).rowCount);
+      const n = await como(
+        [perfil],
+        async (c) => (await c.query("SELECT 1 FROM auditoria LIMIT 1")).rowCount,
+      );
       expect(n, perfil).toBe(1);
     }
-    const n = await como(["financeiro"], async (c) => (await c.query("SELECT 1 FROM auditoria")).rowCount);
+    const n = await como(
+      ["financeiro"],
+      async (c) => (await c.query("SELECT 1 FROM auditoria")).rowCount,
+    );
     expect(n).toBe(0);
   });
 
@@ -108,9 +126,18 @@ describe("RLS por perfil", () => {
 describe("Sem exclusão", () => {
   it("runtime não tem DELETE em tabelas de negócio", async () => {
     const id = await criarParceiro("04252011000110");
-    for (const tabela of ["parceiros", "contas_contabeis", "centros_custo", "periodos", "anexos", "auditoria"]) {
+    for (const tabela of [
+      "parceiros",
+      "contas_contabeis",
+      "centros_custo",
+      "periodos",
+      "anexos",
+      "auditoria",
+    ]) {
       await falhaCom(
-        como(["financeiro", "contador", "aprovador"], (c) => c.query(`DELETE FROM ${tabela} WHERE id = $1`, [id])),
+        como(["financeiro", "contador", "aprovador"], (c) =>
+          c.query(`DELETE FROM ${tabela} WHERE id = $1`, [id]),
+        ),
         "42501",
       );
     }
@@ -145,8 +172,14 @@ describe("Auditoria somente inclusão", () => {
   });
 
   it("runtime não altera nem exclui auditoria; dono também não", async () => {
-    await falhaCom(como(["ti"], (c) => c.query("UPDATE auditoria SET acao = 'x'")), "42501");
-    await falhaCom(como(["ti"], (c) => c.query("DELETE FROM auditoria")), "42501");
+    await falhaCom(
+      como(["ti"], (c) => c.query("UPDATE auditoria SET acao = 'x'")),
+      "42501",
+    );
+    await falhaCom(
+      como(["ti"], (c) => c.query("DELETE FROM auditoria")),
+      "42501",
+    );
     await falhaCom(dono().query("UPDATE auditoria SET acao = 'x'"), "EMB08");
     await falhaCom(dono().query("DELETE FROM auditoria"), "EMB08");
     await falhaCom(dono().query("TRUNCATE auditoria"), "EMB08");
@@ -156,7 +189,9 @@ describe("Auditoria somente inclusão", () => {
     const outro = await criarSessao(["financeiro"], "outro-usuario");
     await falhaCom(
       como(["ti"], (c) =>
-        c.query(`INSERT INTO auditoria (acao, entidade, usuario_id) VALUES ('forjado', 'x', $1)`, [outro.usuarioId]),
+        c.query(`INSERT INTO auditoria (acao, entidade, usuario_id) VALUES ('forjado', 'x', $1)`, [
+          outro.usuarioId,
+        ]),
       ),
       "42501",
     );
@@ -166,25 +201,43 @@ describe("Auditoria somente inclusão", () => {
 describe("Sessões", () => {
   it("expira após 30 minutos sem uso", async () => {
     const { hash } = await criarSessao(["financeiro"], "inativo");
-    await dono().query("UPDATE sessoes SET ultimo_uso_em = now() - interval '31 minutes' WHERE id_hash = $1", [hash]);
+    await dono().query(
+      "UPDATE sessoes SET ultimo_uso_em = now() - interval '31 minutes' WHERE id_hash = $1",
+      [hash],
+    );
     const { rows } = await runtime().query("SELECT * FROM sessao_validar($1)", [hash]);
     expect(rows).toHaveLength(0);
-    const { rows: s } = await dono().query("SELECT motivo_encerramento FROM sessoes WHERE id_hash = $1", [hash]);
+    const { rows: s } = await dono().query(
+      "SELECT motivo_encerramento FROM sessoes WHERE id_hash = $1",
+      [hash],
+    );
     expect(s[0]!.motivo_encerramento).toBe("inatividade");
   });
 
   it("expira após 10 horas mesmo em uso", async () => {
     const { hash } = await criarSessao(["financeiro"], "maratona");
-    await dono().query("UPDATE sessoes SET expira_absoluta_em = now() - interval '1 second' WHERE id_hash = $1", [hash]);
-    expect((await runtime().query("SELECT * FROM sessao_validar($1)", [hash])).rows).toHaveLength(0);
-    const n = await comSessao(hash, async (c) => (await c.query("SELECT * FROM contas_contabeis")).rowCount);
+    await dono().query(
+      "UPDATE sessoes SET expira_absoluta_em = now() - interval '1 second' WHERE id_hash = $1",
+      [hash],
+    );
+    expect((await runtime().query("SELECT * FROM sessao_validar($1)", [hash])).rows).toHaveLength(
+      0,
+    );
+    const n = await comSessao(
+      hash,
+      async (c) => (await c.query("SELECT * FROM contas_contabeis")).rowCount,
+    );
     expect(n).toBe(0);
   });
 
   it("usuário sem grupos não recebe sessão e perde as abertas", async () => {
     const { hash, usuarioId } = await criarSessao(["financeiro"], "perde-grupo");
-    await runtime().query("SELECT usuario_sincronizar('teste-perde-grupo', 'X', 'x@teste.local', '{}')");
-    expect((await runtime().query("SELECT * FROM sessao_validar($1)", [hash])).rows).toHaveLength(0);
+    await runtime().query(
+      "SELECT usuario_sincronizar('teste-perde-grupo', 'X', 'x@teste.local', '{}')",
+    );
+    expect((await runtime().query("SELECT * FROM sessao_validar($1)", [hash])).rows).toHaveLength(
+      0,
+    );
     await falhaCom(
       runtime().query("SELECT sessao_criar($1, $2, null, null)", [usuarioId, "a".repeat(64)]),
       "42501",
@@ -206,7 +259,10 @@ describe("Regras de cadastro no banco", () => {
     for (const conta of [sintetica, inativa]) {
       await falhaCom(
         como(["contador"], (c) =>
-          c.query(`INSERT INTO categorias (nome, tipo, conta_contabil_id) VALUES ($1, 'despesa', $2)`, [unico("Cat"), conta]),
+          c.query(
+            `INSERT INTO categorias (nome, tipo, conta_contabil_id) VALUES ($1, 'despesa', $2)`,
+            [unico("Cat"), conta],
+          ),
         ),
         "EMB04",
       );
@@ -214,14 +270,19 @@ describe("Regras de cadastro no banco", () => {
     const boa = await criarConta();
     await expect(
       como(["financeiro"], (c) =>
-        c.query(`INSERT INTO categorias (nome, tipo, conta_contabil_id) VALUES ($1, 'despesa', $2)`, [unico("Cat"), boa]),
+        c.query(
+          `INSERT INTO categorias (nome, tipo, conta_contabil_id) VALUES ($1, 'despesa', $2)`,
+          [unico("Cat"), boa],
+        ),
       ),
     ).resolves.toBeTruthy();
   });
 
   it("categoria sem conta é recusada", async () => {
     await falhaCom(
-      como(["contador"], (c) => c.query(`INSERT INTO categorias (nome, tipo) VALUES ($1, 'despesa')`, [unico("Cat")])),
+      como(["contador"], (c) =>
+        c.query(`INSERT INTO categorias (nome, tipo) VALUES ($1, 'despesa')`, [unico("Cat")]),
+      ),
       "EMB05",
     );
   });
@@ -233,7 +294,10 @@ describe("Regras de cadastro no banco", () => {
   });
 
   it("alteração bancária gera histórico e alerta; quem alterou não confirma", async () => {
-    const { hash: hFin, usuarioId: fin } = await criarSessao(["financeiro", "aprovador"], "fin-apr");
+    const { hash: hFin, usuarioId: fin } = await criarSessao(
+      ["financeiro", "aprovador"],
+      "fin-apr",
+    );
     const id = await comSessao(hFin, async (c) => {
       const { rows } = await c.query<{ id: string }>(
         `INSERT INTO parceiros (tipo_pessoa, cpf_cnpj, razao_social, papel, pix_tipo, pix_chave)
@@ -259,12 +323,19 @@ describe("Regras de cadastro no banco", () => {
     expect(rowCount).toBe(1);
     // A mesma pessoa (que também é aprovadora) não pode confirmar.
     await falhaCom(
-      comSessao(hFin, (c) => c.query("UPDATE parceiros_historico_bancario SET confirmado_por = $2 WHERE id = $1", [h[0]!.id, fin])),
+      comSessao(hFin, (c) =>
+        c.query("UPDATE parceiros_historico_bancario SET confirmado_por = $2 WHERE id = $1", [
+          h[0]!.id,
+          fin,
+        ]),
+      ),
       "EMB06",
     );
     // Outro aprovador confirma.
     await como(["aprovador"], (c) =>
-      c.query("UPDATE parceiros_historico_bancario SET confirmado_em = now() WHERE id = $1", [h[0]!.id]),
+      c.query("UPDATE parceiros_historico_bancario SET confirmado_em = now() WHERE id = $1", [
+        h[0]!.id,
+      ]),
     );
     const { rows: conf } = await dono().query(
       "SELECT confirmado_por IS NOT NULL AS ok FROM parceiros_historico_bancario WHERE id = $1",
@@ -274,11 +345,23 @@ describe("Regras de cadastro no banco", () => {
   });
 
   it("ti altera limite de aprovação (gera alerta) mas não contas contábeis padrão", async () => {
-    await como(["ti"], (c) => c.query(`UPDATE configuracoes SET valor = '"5000.00"' WHERE chave = 'aprovacao.limite_valor'`));
-    const { rowCount } = await dono().query("SELECT 1 FROM alertas WHERE tipo = 'limite_aprovacao_alterado'");
+    await como(["ti"], (c) =>
+      c.query(
+        `UPDATE configuracoes SET valor = '"5000.00"' WHERE chave = 'aprovacao.limite_valor'`,
+      ),
+    );
+    const { rowCount } = await dono().query(
+      "SELECT 1 FROM alertas WHERE tipo = 'limite_aprovacao_alterado'",
+    );
     expect(rowCount).toBeGreaterThan(0);
-    const n = await como(["ti"], async (c) =>
-      (await c.query(`UPDATE configuracoes SET valor = '"x"' WHERE chave = 'contabil.conta_clientes'`)).rowCount,
+    const n = await como(
+      ["ti"],
+      async (c) =>
+        (
+          await c.query(
+            `UPDATE configuracoes SET valor = '"x"' WHERE chave = 'contabil.conta_clientes'`,
+          )
+        ).rowCount,
     );
     expect(n).toBe(0);
   });
@@ -298,28 +381,48 @@ describe("Períodos", () => {
   it("fluxo completo: iniciar, aprovar (outra pessoa), reabrir com justificativa", async () => {
     const id = await criarPeriodo("2026-01-01");
     const fin = await criarSessao(["financeiro"], "fin-fecha");
-    await comSessao(fin.hash, (c) => c.query(`UPDATE periodos SET situacao = 'em_fechamento' WHERE id = $1`, [id]));
+    await comSessao(fin.hash, (c) =>
+      c.query(`UPDATE periodos SET situacao = 'em_fechamento' WHERE id = $1`, [id]),
+    );
 
     // ti e financeiro não aprovam
     for (const p of ["ti", "financeiro"] as const) {
-      const r = como([p], async (c) => (await c.query(`UPDATE periodos SET situacao = 'fechado' WHERE id = $1`, [id])).rowCount);
+      const r = como(
+        [p],
+        async (c) =>
+          (await c.query(`UPDATE periodos SET situacao = 'fechado' WHERE id = $1`, [id])).rowCount,
+      );
       if (p === "ti") expect(await r).toBe(0);
       else await falhaCom(r, "EMB12");
     }
-    await como(["aprovador"], (c) => c.query(`UPDATE periodos SET situacao = 'fechado' WHERE id = $1`, [id]));
-    const { rows } = await dono().query("SELECT situacao, fechado_por FROM periodos WHERE id = $1", [id]);
+    await como(["aprovador"], (c) =>
+      c.query(`UPDATE periodos SET situacao = 'fechado' WHERE id = $1`, [id]),
+    );
+    const { rows } = await dono().query(
+      "SELECT situacao, fechado_por FROM periodos WHERE id = $1",
+      [id],
+    );
     expect(rows[0]!.situacao).toBe("fechado");
-    expect(await dono().query("SELECT periodo_aberto('2026-01-15') AS a").then((r) => r.rows[0]!.a)).toBe(false);
+    expect(
+      await dono()
+        .query("SELECT periodo_aberto('2026-01-15') AS a")
+        .then((r) => r.rows[0]!.a),
+    ).toBe(false);
 
     // Reabrir sem justificativa: recusado
     await falhaCom(
-      como(["contador"], (c) => c.query(`UPDATE periodos SET situacao = 'aberto' WHERE id = $1`, [id])),
+      como(["contador"], (c) =>
+        c.query(`UPDATE periodos SET situacao = 'aberto' WHERE id = $1`, [id]),
+      ),
       "EMB07",
     );
     // Justificativa curta: recusada
     await falhaCom(
       como(["contador"], (c) =>
-        c.query(`INSERT INTO periodos_reaberturas (periodo_id, justificativa) VALUES ($1, 'curta')`, [id]),
+        c.query(
+          `INSERT INTO periodos_reaberturas (periodo_id, justificativa) VALUES ($1, 'curta')`,
+          [id],
+        ),
       ),
       "23514",
     );
@@ -335,24 +438,33 @@ describe("Períodos", () => {
     );
     // Contador reabre com justificativa na mesma transação
     await como(["contador"], async (c) => {
-      await c.query(`INSERT INTO periodos_reaberturas (periodo_id, justificativa) VALUES ($1, $2)`, [
-        id,
-        "Ajuste de provisão solicitado pelo escritório contábil",
-      ]);
+      await c.query(
+        `INSERT INTO periodos_reaberturas (periodo_id, justificativa) VALUES ($1, $2)`,
+        [id, "Ajuste de provisão solicitado pelo escritório contábil"],
+      );
       await c.query(`UPDATE periodos SET situacao = 'aberto' WHERE id = $1`, [id]);
     });
-    const { rows: depois } = await dono().query("SELECT situacao FROM periodos WHERE id = $1", [id]);
+    const { rows: depois } = await dono().query("SELECT situacao FROM periodos WHERE id = $1", [
+      id,
+    ]);
     expect(depois[0]!.situacao).toBe("aberto");
-    const { rowCount } = await dono().query("SELECT 1 FROM alertas WHERE tipo = 'periodo_reaberto' AND entidade_id = $1", [id]);
+    const { rowCount } = await dono().query(
+      "SELECT 1 FROM alertas WHERE tipo = 'periodo_reaberto' AND entidade_id = $1",
+      [id],
+    );
     expect(rowCount).toBe(1);
   });
 
   it("quem iniciou o fechamento não aprova", async () => {
     const id = await criarPeriodo("2026-02-01");
     const ambos = await criarSessao(["financeiro", "aprovador"], "inicia-e-aprova");
-    await comSessao(ambos.hash, (c) => c.query(`UPDATE periodos SET situacao = 'em_fechamento' WHERE id = $1`, [id]));
+    await comSessao(ambos.hash, (c) =>
+      c.query(`UPDATE periodos SET situacao = 'em_fechamento' WHERE id = $1`, [id]),
+    );
     await falhaCom(
-      comSessao(ambos.hash, (c) => c.query(`UPDATE periodos SET situacao = 'fechado' WHERE id = $1`, [id])),
+      comSessao(ambos.hash, (c) =>
+        c.query(`UPDATE periodos SET situacao = 'fechado' WHERE id = $1`, [id]),
+      ),
       "EMB06",
     );
   });
@@ -360,11 +472,15 @@ describe("Períodos", () => {
   it("não pula de aberto para fechado nem nasce fechado", async () => {
     const id = await criarPeriodo("2026-03-01");
     await falhaCom(
-      como(["aprovador"], (c) => c.query(`UPDATE periodos SET situacao = 'fechado' WHERE id = $1`, [id])),
+      como(["aprovador"], (c) =>
+        c.query(`UPDATE periodos SET situacao = 'fechado' WHERE id = $1`, [id]),
+      ),
       "EMB07",
     );
     await falhaCom(
-      como(["financeiro"], (c) => c.query(`INSERT INTO periodos (competencia, situacao) VALUES ('2026-04-01', 'fechado')`)),
+      como(["financeiro"], (c) =>
+        c.query(`INSERT INTO periodos (competencia, situacao) VALUES ('2026-04-01', 'fechado')`),
+      ),
       "EMB07",
     );
   });

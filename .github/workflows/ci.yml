@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qualidade:
+    name: Lint, tipos, testes e build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      - run: bun run typecheck
+      - run: bun run test
+      - name: Build (ambiente testes)
+        run: bun run build
+        env:
+          CLOUDFLARE_ENV: testes
+      - name: Login de teste ausente do bundle publicado
+        run: |
+          if grep -rl --include='*.js' -e 'LOGIN_DE_TESTE_DESENVOLVIMENTO' -e 'login-dev.server' dist/; then
+            echo "::error::O login de teste apareceu no build publicado."; exit 1
+          fi
+      - name: Barreira do build com DEV_LOGIN
+        run: |
+          if DEV_LOGIN=true bun run build; then
+            echo "::error::O build deveria falhar com DEV_LOGIN definido."; exit 1
+          fi
+      - name: Auditoria de dependências
+        run: bun audit --audit-level=high
+
+  banco:
+    name: Testes de banco (RLS, triggers, auditoria)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - run: bun run test:db
+        env:
+          TEST_PG_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
+
+  segredos:
+    name: Varredura de segredos (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 \
+            git /repo --redact --verbose --exit-code 1
+
+  semgrep:
+    name: Análise estática (Semgrep)
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      - run: semgrep scan --config p/default --config p/typescript --config p/react --config p/secrets --config .semgrep/regras.yml --error --exclude referencia --exclude bun.lock

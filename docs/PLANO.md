@@ -1,6 +1,6 @@
 # Sistema Financeiro Embrasca — Plano de implementação
 
-> Situação: **plano aprovado em 02/12/2026** — Fase 1 em andamento.
+> Situação: plano aprovado em 02/12/2026 · **Fase 1 concluída em 02/12/2026** (aguardando testes manuais) · Fase 2 a seguir.
 > Prazo final: **17/12/2026**. Hoje: 02/12/2026.
 
 Legenda de status: ⬜ a fazer · 🟨 em andamento · ✅ pronto · ⏸️ adiado (com aviso)
@@ -237,16 +237,17 @@ Histórico legível gerado pelo sistema, ex.: `Rec. NF 123 – Cliente X`, com l
 
 ## 8. Fases
 
-### Fase 1 — base, identidade, banco e documentos (até **04/12**)
-1. ⬜ Projeto base: `package.json` com versões fixadas, Vite explícito, `wrangler.jsonc` (envs `testes`/`producao`, observabilidade, cron, rate limit), tsconfig estrito, ESLint/Prettier, `.gitignore`, `.dev.vars.example`.
-2. ⬜ Visual: `styles.css` da referência, fontes locais, componentes shadcn usados, `AppShell` adaptado (marca "Embrasca Financeiro", seletor de competência com Aberto/Fechado, sino, menu do usuário com iniciais, rodapé com ambiente), `KpiCard`, `Field`, `KpiTile`, estados, página de erro com a marca, 404.
-3. ⬜ `src/server.ts`: cabeçalhos (HSTS, CSP com nonce, nosniff, Referrer-Policy, frame-ancestors, Permissions-Policy, X-Robots-Tag), verificação de `Origin` em mutações, captura de erro, handler `scheduled` (esqueleto).
-4. ⬜ Migrations 0001–0004: papéis, funções auxiliares, `usuarios`, `sessoes`, `auditoria`, `configuracoes`, `contas_contabeis`, `centros_custo`, `categorias`, `tipos_retencao`, `parceiros` (+ histórico bancário), `contas_bancarias`, `periodos` (+ reaberturas), `anexos`, `pastas_sharepoint`, `execucoes_rotina`, `alertas` (estrutura); RLS forçado; triggers de carimbo, auditoria e proibição de exclusão. Runner `scripts/migrar.ts`.
-5. ⬜ Login Entra ID: `/auth/microsoft`, `/auth/callback`, `/auth/sair`, `/sem-acesso`, sincronização de usuário, sessão com expiração 30 min/10 h, auditoria de login/falha/logout, login de teste só em dev + verificação de build.
-6. ⬜ Middleware `exigirSessao`/`exigirPerfil`, transação com contexto RLS, `auth-context` sem tokens no cliente.
-7. ⬜ Graph: token app-only com cache, criação da estrutura de pastas, nome padronizado, upload (≤4 MB PUT; >4 MB upload session), metadados de coluna, `POST /api/anexos`, `GET /api/anexos/$id`, tela `/admin/integracoes`.
-8. ⬜ CI: lint, typecheck, Vitest, testes de banco (Postgres em serviço do Actions), gitleaks, Semgrep, `npm audit`/`bun audit`, Dependabot.
-9. ⬜ Testes: CPF/CNPJ, nome de arquivo, magic bytes, sessão (expiração), RLS por perfil, sem DELETE, auditoria só inclusão.
+### Fase 1 — base, identidade, banco e documentos (até **04/12**) — ✅ concluída em 02/12
+1. ✅ Projeto base: versões exatas, Vite explícito (sem pacote Lovable), `wrangler.jsonc` (envs `testes`/`producao`, observabilidade, Cron, rate limit), TS estrito, ESLint/Prettier, `.gitignore`, `.dev.vars.example`.
+2. ✅ Visual: `styles.css` da referência, fontes locais, componentes shadcn, `AppShell` adaptado (marca, seletor de competência com Aberto/Em fechamento/Fechado, sino, menu do usuário, ambiente no rodapé, menu móvel), `KpiCard`, `Field`, `KpiTile`, estados, página de erro com a marca, 404.
+3. ✅ `src/server.ts`: HSTS, CSP com nonce (0 violações no navegador), nosniff, Referrer-Policy, frame-ancestors, Permissions-Policy, X-Robots-Tag, `robots.txt`, `_headers` dos estáticos; CSRF no `start.ts`; handler `scheduled` (esqueleto).
+4. ✅ Migrations 0001–0004 (papéis, usuários, sessões, auditoria, configurações, plano de contas, centros de custo, categorias, retenções, parceiros + histórico bancário, contas bancárias, períodos + reaberturas, anexos, pastas, execuções, regras de alerta, alertas) com RLS forçado, carimbo, auditoria e proibição de exclusão. Runner com checksum.
+5. ✅ Login Entra ID (`arctic` + `jose`), sessão 30 min/10 h, sincronização de usuário, "Sem acesso", auditoria de login/falha/logout/acesso negado, login de teste só em desenvolvimento (+ barreira no build e no CI).
+6. ✅ Middleware `exigirSessao`/`comPerfil`, transação com contexto RLS derivado da sessão no banco.
+7. ✅ Graph: token app-only com cache, estrutura de pastas, nome padronizado, upload (PUT até 4 MB; sessão de upload acima), metadados, `POST /api/anexos`, `GET /api/anexos/$id`, tela `/admin/integracoes`. *Não testado contra o SharePoint real (aguarda o registro no Entra).*
+8. ✅ CI: lint, typecheck, Vitest, testes de banco (Postgres 17), build + verificação do login de teste, `bun audit`, gitleaks, Semgrep (+ regras próprias), Dependabot; workflow de deploy.
+9. ✅ Testes: 44 unitários (dinheiro, CPF/CNPJ inclusive alfanumérico, competência, nome de arquivo, magic bytes, matriz de perfis, ID token, cabeçalhos) e 24 de banco (RLS por perfil, sem DELETE, auditoria imutável, sessões, períodos, de-para, golpe do PIX registrado).
+10. ✅ Docs iniciais: README, ENTRA-ID, OPERACAO, SEGURANCA (checklist OWASP), DECISOES.
 
 ### Fase 2 — operação financeira (até **11/12**)
 1. ⬜ Migrations: `titulos`, `titulo_retencoes`, `parcelas`, `aprovacoes`, `baixas`, `transferencias`, `lancamentos`, `partidas`, `extratos`, `extrato_linhas`, `conciliacoes`, `caixa_entrada`, com triggers (balanceamento deferido, conta analítica, período fechado, de-para obrigatório, aprovação antes da baixa, comprovante obrigatório).
@@ -277,7 +278,7 @@ Histórico legível gerado pelo sistema, ex.: `Rec. NF 123 – Cliente X`, com l
 
 | Item | Quando é necessário |
 |---|---|
-| Registro do app no Entra ID (client id/secret, redirect URI, grupos, claim `groups` "atribuídos ao aplicativo", política de Acesso Condicional exigindo MFA) — vou entregar `docs/ENTRA-ID.md` com o passo a passo | Fase 1, para testar login real (até lá, login de teste em dev) |
+| Registro do app no Entra ID (client id/secret, redirect URI, grupos, claim `groups` "atribuídos ao aplicativo", política de Acesso Condicional exigindo MFA) — passo a passo em `docs/ENTRA-ID.md` | Fase 1, para testar login real (até lá, login de teste em dev) |
 | Concessão `Sites.Selected` no site "Financeiro" (comando PowerShell/Graph que vou documentar) e o `GRAPH_SITE_ID` | Fase 1, para testar SharePoint real |
 | Conta Cloudflare (Workers, rota `financeiro.embrasca.com.br`) e token para o deploy no GitHub | Fim da fase 1 |
 | ~~Projeto Neon~~ ✅ criado: `embrasca-financeiro` (`cool-rice-49901715`), branches `producao` e `testes` | — |

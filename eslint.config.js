@@ -26,7 +26,10 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
-      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
+      ],
       "@typescript-eslint/no-explicit-any": "error",
       // Segurança: proibido HTML cru e eval.
       "no-eval": "error",
@@ -41,15 +44,14 @@ export default tseslint.config(
       "no-restricted-imports": [
         "error",
         {
-          paths: [
-            { name: "server-only", message: "Use arquivos *.server.ts." },
-          ],
+          paths: [{ name: "server-only", message: "Use arquivos *.server.ts." }],
         },
       ],
     },
   },
   {
-    files: ["src/components/ui/**/*.tsx"],
+    // Arquivos de rota do TanStack exportam `Route` junto dos componentes.
+    files: ["src/components/ui/**/*.tsx", "src/routes/**/*.tsx", "src/lib/*-context.tsx"],
     rules: { "react-refresh/only-export-components": "off" },
   },
   eslintPluginPrettier,
