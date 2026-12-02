@@ -1,6 +1,6 @@
 # Sistema Financeiro Embrasca — Plano de implementação
 
-> Situação: **plano aguardando aprovação** (nenhum código de aplicação escrito ainda).
+> Situação: **plano aprovado em 02/12/2026** — Fase 1 em andamento.
 > Prazo final: **17/12/2026**. Hoje: 02/12/2026.
 
 Legenda de status: ⬜ a fazer · 🟨 em andamento · ✅ pronto · ⏸️ adiado (com aviso)
@@ -168,21 +168,21 @@ Convenções: `id uuid default gen_random_uuid()`, `criado_em/atualizado_em time
 ### Autenticadas (`_authenticated`) — perfis com acesso
 | Rota | Fin | Apr | Cont | TI |
 |---|:-:|:-:|:-:|:-:|
-| `/` Painel | ✔ | ✔ | ✔ | — (vai para `/admin/saude`) |
-| `/cadastros/plano-de-contas` (+ importação CSV) | ver | ver | ✔ | — |
-| `/cadastros/categorias` | ✔ | ver | ✔ | — |
-| `/cadastros/centros-de-custo` | ✔ | ver | ✔ | — |
-| `/cadastros/parceiros`, `/cadastros/parceiros/$id` | ✔ | ver | ver | — |
-| `/cadastros/contas-bancarias` | ✔ | ver | ver | — |
-| `/titulos/pagar`, `/titulos/receber`, `/titulos/novo`, `/titulos/$id` | ✔ | ver | ver | — |
-| `/aprovacoes` | ver | ✔ | ver | — |
-| `/bancos/extratos`, `/bancos/conciliacao/$contaId`, `/bancos/transferencias` | ✔ | ver | ver | — |
-| `/caixa-entrada` | ✔ | — | — | — |
-| `/lancamentos`, `/lancamentos/$id` | ver | ver | ✔ | — |
+| `/` Painel | ✔ | ✔ | ✔ | ver |
+| `/cadastros/plano-de-contas` (+ importação CSV) | ver | ver | ✔ | ver |
+| `/cadastros/categorias` | ✔ | ver | ✔ | ver |
+| `/cadastros/centros-de-custo` | ✔ | ver | ✔ | ver |
+| `/cadastros/parceiros`, `/cadastros/parceiros/$id` | ✔ | ver | ver | ver |
+| `/cadastros/contas-bancarias` | ✔ | ver | ver | ver |
+| `/titulos/pagar`, `/titulos/receber`, `/titulos/novo`, `/titulos/$id` | ✔ | ver | ver | ver |
+| `/aprovacoes` | ver | ✔ | ver | ver |
+| `/bancos/extratos`, `/bancos/conciliacao/$contaId`, `/bancos/transferencias` | ✔ | ver | ver | ver |
+| `/caixa-entrada` | ✔ | — | — | ver |
+| `/lancamentos`, `/lancamentos/$id` | ver | ver | ✔ | ver |
 | `/lancamentos/ajuste` | — | — | ✔ | — |
-| `/fechamento` | iniciar | aprovar/reabrir | reabrir | — |
-| `/exportacoes` | ver | ver | ✔ | — |
-| `/relatorios/*` (balancete, razao, diario, aging, fluxo-caixa, dre, retencoes, conciliacao) | ✔ | ✔ | ✔ | — |
+| `/fechamento` | iniciar | aprovar/reabrir | reabrir | ver |
+| `/exportacoes` | ver | ver | ✔ | ver |
+| `/relatorios/*` (balancete, razao, diario, aging, fluxo-caixa, dre, retencoes, conciliacao) | ✔ | ✔ | ✔ | ver |
 | `/auditoria` | — | ✔ | ✔ | ✔ |
 | `/alertas` (lista completa do sino) | ✔ | ✔ | ✔ | ✔ |
 | `/admin/usuarios`, `/admin/alertas`, `/admin/limites`, `/admin/integracoes`, `/admin/saude` | — | ver limites | — | ✔ |
@@ -202,7 +202,7 @@ Toda rota de API sem sessão → **401** (testado).
 
 | Ação | financeiro | aprovador | contador | ti |
 |---|:-:|:-:|:-:|:-:|
-| Ler dados financeiros | ✔ | ✔ | ✔ | ✘ |
+| Ler dados financeiros | ✔ | ✔ | ✔ | ✔ (só leitura) |
 | Cadastros (parceiros, contas bancárias) | ✔ | ✘ | ✘ | ✘ |
 | Plano de contas, categorias/de-para, centros de custo | ✔ (exceto plano de contas) | ✘ | ✔ | ✘ |
 | Títulos, parcelas, baixas, transferências, conciliação, anexos | ✔ | ✘ | ✘ | ✘ |
@@ -280,7 +280,7 @@ Histórico legível gerado pelo sistema, ex.: `Rec. NF 123 – Cliente X`, com l
 | Registro do app no Entra ID (client id/secret, redirect URI, grupos, claim `groups` "atribuídos ao aplicativo", política de Acesso Condicional exigindo MFA) — vou entregar `docs/ENTRA-ID.md` com o passo a passo | Fase 1, para testar login real (até lá, login de teste em dev) |
 | Concessão `Sites.Selected` no site "Financeiro" (comando PowerShell/Graph que vou documentar) e o `GRAPH_SITE_ID` | Fase 1, para testar SharePoint real |
 | Conta Cloudflare (Workers, rota `financeiro.embrasca.com.br`) e token para o deploy no GitHub | Fim da fase 1 |
-| Projeto Neon com branches `testes` e `producao` (posso criar pela integração Neon disponível nesta sessão, se você autorizar) | Fase 1 |
+| ~~Projeto Neon~~ ✅ criado: `embrasca-financeiro` (`cool-rice-49901715`), branches `producao` e `testes` | — |
 | Plano de contas do escritório e layout de exportação real | Fase 2/3 (até lá, plano e layout de exemplo) |
 | Webhook do Teams e caixa de envio para alertas | Fase 3 |
 | Chave pública `age` para o backup (a privada fica com você, fora do repositório) | Fase 3 |
