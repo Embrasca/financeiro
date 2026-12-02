@@ -1,0 +1,20 @@
+# Copie para .dev.vars (NUNCA versionar) e preencha. Em produção use `wrangler secret put`.
+APP_ENV=development
+AMBIENTE=testes
+# Somente em desenvolvimento local; o build falha se esta variável existir.
+DEV_LOGIN=
+APP_URL=http://localhost:3000
+DATABASE_URL=
+DATABASE_URL_MIGRATIONS=
+ENTRA_TENANT_ID=
+ENTRA_CLIENT_ID=
+ENTRA_CLIENT_SECRET=
+ENTRA_REDIRECT_URI=
+ENTRA_GROUP_FINANCEIRO=
+ENTRA_GROUP_APROVADORES=
+ENTRA_GROUP_CONTADOR=
+ENTRA_GROUP_TI=
+GRAPH_SITE_ID=
+SESSION_SECRET=
+ALERT_TEAMS_WEBHOOK_URL=
+ALERT_MAIL_FROM=

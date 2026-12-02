@@ -1,0 +1,8 @@
+referencia
+node_modules
+dist
+.output
+.wrangler
+bun.lock
+src/routeTree.gen.ts
+db/migrations
