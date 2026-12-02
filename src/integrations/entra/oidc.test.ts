@@ -90,9 +90,8 @@ describe("verificação do ID token do Entra ID", () => {
       "excesso_de_grupos",
     ],
   ])("recusa: %s", async (_nome, gerar, esperado) => {
-    expect(await motivo(verificarIdToken(await gerar(), opcoes))).toMatch(
-      new RegExp(`^${esperado}`),
-    );
+    const recebido = await motivo(verificarIdToken(await gerar(), opcoes));
+    expect(recebido.startsWith(esperado), recebido).toBe(true);
   });
   it("aceita amr com mfa", async () => {
     await expect(
