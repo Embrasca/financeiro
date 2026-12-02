@@ -44,16 +44,24 @@ O sistema também recusa o login se o token informar métodos de autenticação 
 1. No registro do aplicativo › **Permissões de API › Adicionar › Microsoft Graph › Permissões de aplicativo** › `Sites.Selected` › **Conceder consentimento do administrador**.
 2. Conceda acesso **somente** ao site Financeiro. Exemplo com PnP PowerShell (executado por um administrador do SharePoint):
    ```powershell
-   Connect-PnPOnline -Url https://embrasca.sharepoint.com/sites/Financeiro -Interactive -ClientId <app de administração PnP>
-   Grant-PnPAzureADAppSitePermission -AppId <ENTRA_CLIENT_ID> -DisplayName "Embrasca Financeiro" -Site https://embrasca.sharepoint.com/sites/Financeiro -Permissions Write
+   Connect-PnPOnline -Url https://embrascabr.sharepoint.com/sites/FINANCEIRO -Interactive -ClientId <app de administração PnP>
+   Grant-PnPAzureADAppSitePermission -AppId <ENTRA_CLIENT_ID> -DisplayName "Embrasca Financeiro" -Site https://embrascabr.sharepoint.com/sites/FINANCEIRO -Permissions Write
    ```
    Para o botão **Criar colunas de metadados** funcionar, eleve para `Manage` (`Set-PnPAzureADAppSitePermission ... -Permissions Manage`) **ou** crie manualmente na biblioteca as colunas de texto `NumeroTitulo`, `TipoDocumento`, `Valor`, `Competencia`, `CNPJ` e `Situacao` e mantenha `Write`.
 3. Descubra o ID do site (Graph Explorer, logado como administrador):
-   `GET https://graph.microsoft.com/v1.0/sites/embrasca.sharepoint.com:/sites/Financeiro?$select=id` → `GRAPH_SITE_ID`.
+   `GET https://graph.microsoft.com/v1.0/sites/embrascabr.sharepoint.com:/sites/FINANCEIRO?$select=id` → `GRAPH_SITE_ID`.
 4. Na tela **Admin › Integrações** do sistema (perfil TI): **Testar acesso** e depois **Recriar estrutura de pastas do ano**.
 
 Nenhum link de compartilhamento é criado; os arquivos só são baixados pela rota protegida do sistema.
 
-## 6. Envio de e-mail de alertas (Fase 3)
+## 6. Verificação automática
+
+Rode no PowerShell 7 (somente leitura; o login abre na janela da Microsoft) e envie a saída ao responsável técnico:
+
+```powershell
+./scripts/verificar-entra.ps1 -ClientId <id do app> -RedirectUris 'https://financeiro.embrasca.com.br/auth/callback' -GrupoFinanceiro <id> -GrupoAprovadores <id> -GrupoContador <id> -GrupoTI <id>
+```
+
+## 7. Envio de e-mail de alertas (Fase 3)
 
 Se os alertas por e-mail usarem o Graph (`Mail.Send`, permissão de aplicativo), **restrinja** a permissão a uma única caixa de envio (Application Access Policy ou RBAC for Applications no Exchange Online). Detalhes em `docs/SEGURANCA.md`.
