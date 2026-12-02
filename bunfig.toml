@@ -1,4 +1,4 @@
 [install]
-# Proteção contra cadeia de suprimentos: ignora versões publicadas há menos de 24 h.
-minimumReleaseAge = 86400
+# Proteção contra cadeia de suprimentos: ignora versões publicadas há menos de 7 dias.
+minimumReleaseAge = 604800
 exact = true

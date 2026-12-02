@@ -54,7 +54,7 @@
 ### A06 — Componentes vulneráveis
 | Controle | Onde | Status |
 |---|---|---|
-| Versões exatas, `minimumReleaseAge` de 24 h | `bunfig.toml`, `package.json` | ✅ |
+| Versões exatas, `minimumReleaseAge` de 7 dias | `bunfig.toml`, `package.json` | ✅ |
 | `bun audit --audit-level=high` no CI (equivalente ao `npm audit`) | `ci.yml` | ✅ (override de `ws` 8.23.1, usado só pelas ferramentas de desenvolvimento) |
 | Dependabot (bun + GitHub Actions) | `.github/dependabot.yml` | ✅ |
 

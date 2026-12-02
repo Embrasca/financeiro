@@ -55,7 +55,7 @@ GitHub Actions: CI (lint, typecheck, vitest, testes de banco, playwright, gitlea
 | XML NF-e | `fast-xml-parser` |
 | PDF (fase 3) | a confirmar — ver pergunta 6 |
 | Testes | Vitest, `pg` contra Postgres (local no CI e branch `testes` do Neon), Playwright |
-| Gerenciador | **bun** (como a referência, com `minimumReleaseAge` de 24 h) — ver pergunta 5 |
+| Gerenciador | **bun** (como a referência, com `minimumReleaseAge` de 7 dias) — ver pergunta 5 |
 
 Fontes **Sora** e **Manrope** servidas do próprio domínio (`public/fonts`, licença OFL), para a CSP poder ser `font-src 'self'`.
 

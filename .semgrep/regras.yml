@@ -4,7 +4,7 @@ rules:
     severity: ERROR
     message: "Consulta SQL montada com interpolação/concatenação. Use parâmetros ($1, $2…) — docs/SEGURANCA.md (A03)."
     paths:
-      exclude: ["db/testes/**"]
+      exclude: ["/db/testes/**"]
     pattern-either:
       - pattern: $DB.query(`...${$X}...`, ...)
       - pattern: $DB.query("..." + $X, ...)
@@ -15,7 +15,7 @@ rules:
     severity: ERROR
     message: "graph_item_id não pode ser lido em server functions que respondem ao navegador (spec §7)."
     paths:
-      include: ["src/lib/*.functions.ts", "src/routes/**/*.tsx"]
+      include: ["/src/lib/*.functions.ts", "/src/routes/**/*.tsx"]
     pattern-regex: "graph_item_id|webUrl|webViewLink"
 
   - id: segredo-em-variavel-vite
@@ -23,7 +23,7 @@ rules:
     severity: ERROR
     message: "Variáveis VITE_* vão para o bundle do cliente: nunca use para segredos."
     paths:
-      include: ["src/**"]
+      include: ["/src/**"]
     pattern-regex: "import\\.meta\\.env\\.VITE_|VITE_[A-Z_]*(SECRET|KEY|TOKEN|PASSWORD)"
 
   - id: process-env-no-cliente
@@ -31,7 +31,7 @@ rules:
     severity: ERROR
     message: "process.env só no servidor (*.server.ts). Componentes e rotas de tela não leem ambiente."
     paths:
-      include: ["src/components/**", "src/routes/**/*.tsx", "src/lib/*-context.tsx"]
+      include: ["/src/components/**", "/src/routes/**/*.tsx", "/src/lib/*-context.tsx"]
     pattern-regex: "process\\.env"
 
   - id: html-cru
@@ -47,5 +47,5 @@ rules:
     severity: ERROR
     message: "Proibido criar links de compartilhamento no SharePoint (spec §7)."
     paths:
-      include: ["src/integrations/**", "src/lib/**", "src/routes/api/**"]
+      include: ["/src/integrations/**", "/src/lib/**", "/src/routes/api/**"]
     pattern-regex: "createLink|\"scope\"\\s*:\\s*\"anonymous\""
