@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 
 const noAmbiente = !!process.env.DEV_LOGIN;
 const noArquivo =
-  existsSync(".dev.vars") && /^\s*DEV_LOGIN\s*=\s*\S+/m.test(readFileSync(".dev.vars", "utf8"));
+  existsSync(".env.local") && /^\s*DEV_LOGIN\s*=\s*\S+/m.test(readFileSync(".env.local", "utf8"));
 
 if (noAmbiente || noArquivo) {
   console.error("ERRO: DEV_LOGIN está definido. Remova-o antes de gerar um build.");

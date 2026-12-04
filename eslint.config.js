@@ -10,10 +10,10 @@ export default tseslint.config(
     ignores: [
       "dist",
       ".output",
-      ".wrangler",
+      ".vercel",
+      ".nitro",
       "referencia",
       "src/routeTree.gen.ts",
-      "worker-configuration.d.ts",
       "playwright-report",
       "test-results",
     ],

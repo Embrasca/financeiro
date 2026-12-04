@@ -1,6 +1,6 @@
 /**
- * Cabeçalhos de segurança (spec §9). Aplicados a todas as respostas do Worker
- * em src/server.ts; arquivos estáticos recebem os mesmos via public/_headers.
+ * Cabeçalhos de segurança (spec §9). Aplicados a todas as respostas do servidor
+ * em src/server.ts; arquivos estáticos recebem os seus via routeRules do Nitro (vite.config.ts).
  */
 export function politicaCsp(nonce: string, desenvolvimento: boolean): string {
   const script = desenvolvimento ? "'self' 'unsafe-inline'" : `'self' 'nonce-${nonce}'`;

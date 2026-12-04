@@ -619,3 +619,18 @@ describe("Períodos", () => {
     );
   });
 });
+
+describe("Limite de tentativas (0006)", () => {
+  it("conta por chave e recusa acima do máximo; tabela não é acessível diretamente", async () => {
+    const chave = unico("LIMITE_LOGIN:1.2.3.");
+    const consumir = async () =>
+      (await runtime().query("SELECT limite_consumir($1, 3, 60) AS ok", [chave])).rows[0].ok;
+    expect([await consumir(), await consumir(), await consumir()]).toEqual([true, true, true]);
+    expect(await consumir()).toBe(false);
+    expect(
+      (await runtime().query("SELECT limite_consumir($1, 3, 60) AS ok", [unico("outra")])).rows[0]
+        .ok,
+    ).toBe(true);
+    await falhaCom(runtime().query("SELECT * FROM limites_requisicao"), "42501");
+  });
+});

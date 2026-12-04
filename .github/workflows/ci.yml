@@ -26,13 +26,13 @@ jobs:
       - run: bun run lint
       - run: bun run typecheck
       - run: bun run test
-      - name: Build (ambiente testes)
+      - name: Build (preset da Vercel)
         run: bun run build
         env:
-          CLOUDFLARE_ENV: testes
+          NITRO_PRESET: vercel
       - name: Login de teste ausente do bundle publicado
         run: |
-          if grep -rl --include='*.js' -e 'LOGIN_DE_TESTE_DESENVOLVIMENTO' -e 'login-dev.server' dist/; then
+          if grep -rl -e 'LOGIN_DE_TESTE_DESENVOLVIMENTO' -e 'login-dev.server' .vercel/output/; then
             echo "::error::O login de teste apareceu no build publicado."; exit 1
           fi
       - name: Barreira do build com DEV_LOGIN

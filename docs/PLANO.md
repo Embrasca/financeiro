@@ -10,12 +10,12 @@ Legenda de status: ⬜ a fazer · 🟨 em andamento · ✅ pronto · ⏸️ adia
 ## 1. Arquitetura
 
 ```
-Navegador ──HTTPS──► financeiro.embrasca.com.br (Cloudflare: DNS, WAF, rate limiting)
+Navegador ──HTTPS──► financeiro.embrasca.com.br (Vercel: Firewall, rate limiting)
                          │
                          ▼
-             Cloudflare Worker (TanStack Start, SSR + server functions)
+             Função Node 22 na Vercel (TanStack Start + Nitro, SSR + server functions)
                src/server.ts  ── cabeçalhos de segurança, CSRF (Origin), erro com a marca,
-               │                 handler `scheduled` (Cron Triggers)
+               │                 rota /api/rotinas (Vercel Cron)
                ├─ Middleware de sessão  → cookie __Host-sessao → tabela `sessoes`
                ├─ Middleware de perfil  → exige perfil por ação (financeiro/aprovador/contador/ti)
                ├─ Conexão por requisição (Pool WebSocket @neondatabase/serverless)
@@ -28,7 +28,7 @@ Neon PostgreSQL: branches `testes` e `producao`
    papéis: app_owner (migrations) · app_runtime (aplicação, sem BYPASSRLS, sem DELETE)
            app_backup (somente leitura + BYPASSRLS, só para pg_dump no GitHub Actions)
 
-Cron Triggers (Worker): */15 caixa de entrada · */5 avaliação de alertas · seg 08:00 BRT resumo semanal
+Vercel Cron: */15 caixa de entrada · */5 avaliação de alertas · seg 08:00 BRT resumo semanal
 GitHub Actions: CI (lint, typecheck, vitest, testes de banco, playwright, gitleaks, semgrep, npm audit)
                 backup diário 03:00 BRT · teste de restauração mensal · deploy (main → producao)
 ```
@@ -47,8 +47,8 @@ GitHub Actions: CI (lint, typecheck, vitest, testes de banco, playwright, gitlea
 | Dados no cliente | TanStack Query |
 | Formulários | react-hook-form + zod + @hookform/resolvers |
 | UI | Tailwind 4, shadcn/ui (Radix) — só os componentes usados, lucide-react, sonner, recharts, date-fns |
-| Build | Vite explícito: `tanstackStart`, `viteReact`, `tailwindcss`, `tsConfigPaths`, `cloudflare` |
-| Deploy | Cloudflare Workers, `wrangler.jsonc` com `env.testes` e `env.producao` |
+| Build | Vite explícito: `tanstackStart`, `viteReact`, `tailwindcss`, `tsConfigPaths`, `nitro` (preset Vercel) |
+| Deploy | Vercel (dois projetos: testes e produção), CLI da Vercel no GitHub Actions, `vercel.json` |
 | Banco | Neon PostgreSQL, `@neondatabase/serverless` (Pool WebSocket por requisição) |
 | Migrations | SQL puro em `db/migrations/NNNN_nome.sql` + runner próprio (`scripts/migrar.ts`, tabela `_migracoes` com checksum) usando `pg` (só dev/CI) |
 | Auth | `arctic` (provedor MicrosoftEntraId, PKCE) + `jose` (JWKS, iss/aud/exp/nbf/nonce) |
@@ -98,7 +98,7 @@ Fontes **Sora** e **Manrope** servidas do próprio domínio (`public/fonts`, lic
 │  ├─ rotinas/               caixa-entrada.ts, alertas.ts, resumo-semanal.ts (Cron)
 │  ├─ routes/                (ver seção 5)
 │  ├─ server.ts · start.ts · router.tsx · styles.css
-├─ .dev.vars.example · .gitignore · wrangler.jsonc · vite.config.ts · tsconfig.json
+├─ .env.example · .gitignore · vercel.json · vite.config.ts · tsconfig.json
 └─ README.md
 ```
 
@@ -238,9 +238,9 @@ Histórico legível gerado pelo sistema, ex.: `Rec. NF 123 – Cliente X`, com l
 ## 8. Fases
 
 ### Fase 1 — base, identidade, banco e documentos (até **04/12**) — ✅ concluída em 02/12
-1. ✅ Projeto base: versões exatas, Vite explícito (sem pacote Lovable), `wrangler.jsonc` (envs `testes`/`producao`, observabilidade, Cron, rate limit), TS estrito, ESLint/Prettier, `.gitignore`, `.dev.vars.example`.
+1. ✅ Projeto base: versões exatas, Vite explícito (sem pacote Lovable), `vite.config.ts` + `vercel.json` (Nitro/Vercel, Cron, rate limit — D37), TS estrito, ESLint/Prettier, `.gitignore`, `.env.example`.
 2. ✅ Visual: `styles.css` da referência, fontes locais, componentes shadcn, `AppShell` adaptado (marca, seletor de competência com Aberto/Em fechamento/Fechado, sino, menu do usuário, ambiente no rodapé, menu móvel), `KpiCard`, `Field`, `KpiTile`, estados, página de erro com a marca, 404.
-3. ✅ `src/server.ts`: HSTS, CSP com nonce (0 violações no navegador), nosniff, Referrer-Policy, frame-ancestors, Permissions-Policy, X-Robots-Tag, `robots.txt`, `_headers` dos estáticos; CSRF no `start.ts`; handler `scheduled` (esqueleto).
+3. ✅ `src/server.ts`: HSTS, CSP com nonce (0 violações no navegador), nosniff, Referrer-Policy, frame-ancestors, Permissions-Policy, X-Robots-Tag, `robots.txt`, cabeçalhos dos estáticos (`routeRules`); CSRF no `start.ts`; handler `scheduled` (esqueleto).
 4. ✅ Migrations 0001–0004 (papéis, usuários, sessões, auditoria, configurações, plano de contas, centros de custo, categorias, retenções, parceiros + histórico bancário, contas bancárias, períodos + reaberturas, anexos, pastas, execuções, regras de alerta, alertas) com RLS forçado, carimbo, auditoria e proibição de exclusão. Runner com checksum.
 5. ✅ Login Entra ID (`arctic` + `jose`), sessão 30 min/10 h, sincronização de usuário, "Sem acesso", auditoria de login/falha/logout/acesso negado, login de teste só em desenvolvimento (+ barreira no build e no CI).
 6. ✅ Middleware `exigirSessao`/`comPerfil`, transação com contexto RLS derivado da sessão no banco.
@@ -280,7 +280,7 @@ Histórico legível gerado pelo sistema, ex.: `Rec. NF 123 – Cliente X`, com l
 |---|---|
 | Registro do app no Entra ID (client id/secret, redirect URI, grupos, claim `groups` "atribuídos ao aplicativo", política de Acesso Condicional exigindo MFA) — passo a passo em `docs/ENTRA-ID.md` | Fase 1, para testar login real (até lá, login de teste em dev) |
 | Concessão `Sites.Selected` no site "Financeiro" (comando PowerShell/Graph que vou documentar) e o `GRAPH_SITE_ID` | Fase 1, para testar SharePoint real |
-| Conta Cloudflare (Workers, rota `financeiro.embrasca.com.br`) e token para o deploy no GitHub | Fim da fase 1 |
+| Projetos na Vercel (testes e produção), domínio `financeiro.embrasca.com.br` (CNAME) e token para o deploy no GitHub | Fim da fase 1 |
 | ~~Projeto Neon~~ ✅ criado: `embrasca-financeiro` (`cool-rice-49901715`), branches `producao` e `testes` | — |
 | Plano de contas do escritório e layout de exportação real | Fase 2/3 (até lá, plano e layout de exemplo) |
 | Webhook do Teams e caixa de envio para alertas | Fase 3 |

@@ -25,6 +25,7 @@ import { Route as AuthenticatedAdminIntegracoesRouteImport } from './routes/_aut
 import { Route as AuthenticatedAdminUsuariosRouteImport } from './routes/_authenticated/admin/usuarios'
 import { Route as ApiAnexosIndexRouteImport } from './routes/api/anexos/index'
 import { Route as ApiAnexosIdRouteImport } from './routes/api/anexos/$id'
+import { Route as ApiRotinasRotinaRouteImport } from './routes/api/rotinas/$rotina'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -109,6 +110,11 @@ const ApiAnexosIdRoute = ApiAnexosIdRouteImport.update({
   path: '/api/anexos/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRotinasRotinaRoute = ApiRotinasRotinaRouteImport.update({
+  id: '/api/rotinas/$rotina',
+  path: '/api/rotinas/$rotina',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -125,6 +131,7 @@ export interface FileRoutesByFullPath {
   '/admin/integracoes': typeof AuthenticatedAdminIntegracoesRoute
   '/admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/api/anexos/$id': typeof ApiAnexosIdRoute
+  '/api/rotinas/$rotina': typeof ApiRotinasRotinaRoute
   '/api/anexos/': typeof ApiAnexosIndexRoute
 }
 export interface FileRoutesByTo {
@@ -142,6 +149,7 @@ export interface FileRoutesByTo {
   '/admin/integracoes': typeof AuthenticatedAdminIntegracoesRoute
   '/admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/api/anexos/$id': typeof ApiAnexosIdRoute
+  '/api/rotinas/$rotina': typeof ApiRotinasRotinaRoute
   '/api/anexos': typeof ApiAnexosIndexRoute
 }
 export interface FileRoutesById {
@@ -161,6 +169,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/integracoes': typeof AuthenticatedAdminIntegracoesRoute
   '/_authenticated/admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/api/anexos/$id': typeof ApiAnexosIdRoute
+  '/api/rotinas/$rotina': typeof ApiRotinasRotinaRoute
   '/api/anexos/': typeof ApiAnexosIndexRoute
 }
 export interface FileRouteTypes {
@@ -180,6 +189,7 @@ export interface FileRouteTypes {
     | '/admin/integracoes'
     | '/admin/usuarios'
     | '/api/anexos/$id'
+    | '/api/rotinas/$rotina'
     | '/api/anexos/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -197,6 +207,7 @@ export interface FileRouteTypes {
     | '/admin/integracoes'
     | '/admin/usuarios'
     | '/api/anexos/$id'
+    | '/api/rotinas/$rotina'
     | '/api/anexos'
   id:
     | '__root__'
@@ -215,6 +226,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/integracoes'
     | '/_authenticated/admin/usuarios'
     | '/api/anexos/$id'
+    | '/api/rotinas/$rotina'
     | '/api/anexos/'
   fileRoutesById: FileRoutesById
 }
@@ -228,6 +240,7 @@ export interface RootRouteChildren {
   AuthMicrosoftRoute: typeof AuthMicrosoftRoute
   AuthSairRoute: typeof AuthSairRoute
   ApiAnexosIdRoute: typeof ApiAnexosIdRoute
+  ApiRotinasRotinaRoute: typeof ApiRotinasRotinaRoute
   ApiAnexosIndexRoute: typeof ApiAnexosIndexRoute
 }
 
@@ -345,6 +358,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAnexosIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/rotinas/$rotina': {
+      id: '/api/rotinas/$rotina'
+      path: '/api/rotinas/$rotina'
+      fullPath: '/api/rotinas/$rotina'
+      preLoaderRoute: typeof ApiRotinasRotinaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -379,6 +399,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthMicrosoftRoute: AuthMicrosoftRoute,
   AuthSairRoute: AuthSairRoute,
   ApiAnexosIdRoute: ApiAnexosIdRoute,
+  ApiRotinasRotinaRoute: ApiRotinasRotinaRoute,
   ApiAnexosIndexRoute: ApiAnexosIndexRoute,
 }
 export const routeTree = rootRouteImport

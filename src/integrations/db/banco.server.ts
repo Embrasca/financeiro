@@ -1,5 +1,5 @@
 /**
- * Acesso ao banco por requisição (Cloudflare Workers + Neon).
+ * Acesso ao banco por requisição (funções da Vercel + Neon).
  *
  * Cada operação: Pool WebSocket novo → BEGIN → set_config('app.sessao'|'app.ip'|
  * 'app.user_agent', ..., true) → fn → COMMIT/ROLLBACK → encerra o pool.
@@ -39,7 +39,7 @@ type FabricaPool = () => PoolLike;
 const ehLocal = (url: string) => /@(localhost|127\.0\.0\.1)(:\d+)?\//.test(url);
 
 /**
- * Produção/testes: Pool WebSocket do Neon. Desenvolvimento com Postgres local:
+ * Produção/testes: Pool WebSocket do Neon (WebSocket nativo do Node 22). Desenvolvimento com Postgres local:
  * driver `pg` (importado só quando import.meta.env.DEV — fora do bundle publicado).
  */
 let fabrica: FabricaPool = () => {

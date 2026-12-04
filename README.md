@@ -3,7 +3,7 @@
 Sistema financeiro da **Embrasca Soluções Sustentáveis**: contas a pagar e a receber, baixas, bancos e conciliação, com **lançamentos contábeis em partidas dobradas** gerados automaticamente para o contador. Os documentos ficam no SharePoint.
 
 - Produção: `https://financeiro.embrasca.com.br`
-- Stack: TanStack Start (React 19, TypeScript), Tailwind 4 + shadcn/ui, Cloudflare Workers, Neon PostgreSQL (RLS), Microsoft Entra ID (OIDC + PKCE), Microsoft Graph (SharePoint).
+- Stack: TanStack Start (React 19, TypeScript), Tailwind 4 + shadcn/ui, Vercel (Nitro), Neon PostgreSQL (RLS), Microsoft Entra ID (OIDC + PKCE), Microsoft Graph (SharePoint).
 
 ## Documentação
 | Documento | Conteúdo |
@@ -23,10 +23,10 @@ bun install
 ```
 
 ```bash
-cp .dev.vars.example .dev.vars
+cp .env.example .env.local
 ```
 
-Preencha `.dev.vars` (nunca versione). Para entrar sem Microsoft em desenvolvimento, use `APP_ENV=development` e `DEV_LOGIN=true`.
+Preencha `.env.local` (nunca versione). Para entrar sem Microsoft em desenvolvimento, use `APP_ENV=development` e `DEV_LOGIN=true`.
 
 ```bash
 DATABASE_URL_MIGRATIONS=postgres://app_owner:SENHA@127.0.0.1:5432/financeiro bun run migrar
@@ -62,5 +62,5 @@ TEST_PG_ADMIN_URL=postgres://postgres@127.0.0.1:5432/postgres bun run test:db
 ```
 db/migrations   SQL versionado (RLS, triggers, auditoria)    db/testes   testes de banco
 src/routes      telas e rotas de API (TanStack Router)        src/lib     server functions, domínio, perfis
-src/integrations  banco, Entra ID, Graph/SharePoint            src/rotinas Cron Triggers
+src/integrations  banco, Entra ID, Graph/SharePoint            src/rotinas Vercel Cron
 ```

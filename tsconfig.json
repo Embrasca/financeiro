@@ -7,8 +7,7 @@
     "e2e/**/*.ts",
     "vite.config.ts",
     "vitest.config.ts",
-    "vitest.db.config.ts",
-    "worker-configuration.d.ts"
+    "vitest.db.config.ts"
   ],
   "compilerOptions": {
     "target": "ES2022",

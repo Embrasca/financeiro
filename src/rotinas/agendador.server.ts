@@ -1,28 +1,18 @@
 /**
- * Rotinas agendadas (Cron Triggers do wrangler.jsonc). Cada rotina roda com uma
+ * Rotinas agendadas (Vercel Cron — horários em vite.config.ts, rota /api/rotinas/<rotina>). Cada rotina roda com uma
  * sessão técnica curta do usuário "Sistema" (perfil 'sistema', políticas estreitas)
  * e registra início/fim/falha em execucoes_rotina — visível em Admin › Saúde.
  */
 import { comTransacao, semSessao, type Consulta } from "@/integrations/db/banco.server";
 import { log } from "@/lib/server/log.server";
 
-type Rotina = "caixa_entrada" | "alertas" | "resumo_semanal";
-
-const ROTINA_POR_CRON: Record<string, Rotina> = {
-  "*/15 * * * *": "caixa_entrada",
-  "*/5 * * * *": "alertas",
-  "0 11 * * 1": "resumo_semanal",
-};
+export const ROTINAS = ["caixa_entrada", "alertas", "resumo_semanal"] as const;
+export type Rotina = (typeof ROTINAS)[number];
 
 /** Implementações registradas pelas fases 2 e 3. */
 const IMPLEMENTACOES: Partial<Record<Rotina, (banco: Consulta) => Promise<string>>> = {};
 
-export async function executarRotinaAgendada(cron: string): Promise<void> {
-  const rotina = ROTINA_POR_CRON[cron];
-  if (!rotina) {
-    log("aviso", "cron_desconhecido", { cron });
-    return;
-  }
+export async function executarRotinaAgendada(rotina: Rotina): Promise<void> {
   const fn = IMPLEMENTACOES[rotina];
   if (!fn) {
     log("info", "rotina_ainda_nao_implementada", { rotina });

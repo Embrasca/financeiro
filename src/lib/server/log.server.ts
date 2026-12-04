@@ -1,5 +1,5 @@
 /**
- * Log estruturado (JSON) para a observabilidade do Cloudflare.
+ * Log estruturado (JSON) para os logs da Vercel (Runtime Logs / Log Drains).
  * Nunca registre segredos, tokens, cookies ou dados pessoais (CPF/CNPJ, e-mail, dados bancários).
  */
 type Nivel = "info" | "aviso" | "erro";

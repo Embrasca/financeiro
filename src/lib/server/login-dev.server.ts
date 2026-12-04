@@ -23,7 +23,7 @@ export async function loginDeTeste(
   const administrador = papeis.includes(ADMINISTRADOR);
   if (perfis.length === 0 && !administrador) throw new Error("Escolha ao menos um perfil.");
   const urlDono = process.env.DATABASE_URL_MIGRATIONS;
-  if (!urlDono) throw new Error("Login de teste precisa de DATABASE_URL_MIGRATIONS no .dev.vars.");
+  if (!urlDono) throw new Error("Login de teste precisa de DATABASE_URL_MIGRATIONS no .env.local.");
 
   const apelido = [...perfis, ...(administrador ? ["admin"] : [])].join("-");
   const email = `${apelido}@dev.local`;

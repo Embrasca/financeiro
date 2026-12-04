@@ -21,7 +21,7 @@
 ### A02 — Falhas criptográficas
 | Controle | Onde | Status |
 |---|---|---|
-| HTTPS obrigatório + HSTS (2 anos, includeSubDomains, preload) | `src/lib/server/seguranca.server.ts`, `public/_headers` | ✅ |
+| HTTPS obrigatório + HSTS (2 anos, includeSubDomains, preload) | `src/lib/server/seguranca.server.ts`, `routeRules` em `vite.config.ts` | ✅ |
 | Cookie de sessão `__Host-`, HttpOnly, Secure, SameSite=Lax | `src/lib/server/cookies.server.ts` | ✅ |
 | ID de sessão de 256 bits; banco guarda só o HMAC-SHA256 (vazamento do banco não sequestra sessões) | `sessao.server.ts` | ✅ |
 | Criptografia só por bibliotecas e WebCrypto (`arctic`, `jose`, `crypto.subtle`) | — | ✅ |
@@ -85,7 +85,7 @@
 |---|---|---|
 | Auditoria somente inclusão (antes/depois, usuário, IP, user-agent) por trigger | `auditar()`, `auditoria_imutavel()` | ✅ testado |
 | Login, falha, logout, acesso negado e download auditados | `registrar_acesso`, `api/anexos/$id.ts` | ✅ |
-| Logs estruturados sem dados pessoais; observabilidade do Cloudflare | `log.server.ts`, `wrangler.jsonc` | ✅ |
+| Logs estruturados sem dados pessoais; logs da Vercel | `log.server.ts` | ✅ |
 | `/api/saude` para monitor externo | `routes/api/saude.ts` | ✅ |
 | Alertas em tempo real (Teams/e-mail) e resumo semanal | | ⬜ Fase 3 |
 
@@ -96,7 +96,7 @@
 | Download segue o redirecionamento do Graph manualmente, sem reenviar o token | `baixarArquivo` | ✅ |
 
 ## Limites conhecidos do modelo (aceitos)
-1. As funções de entrada (`usuario_sincronizar`, `sessao_criar`, `registrar_acesso`, `sessao_sistema_abrir`) podem ser chamadas pelo `app_runtime`. Quem controlar o Worker (código ou segredo `DATABASE_URL`) consegue criar sessões. O RLS protege contra **erros de autorização** na aplicação, não contra o comprometimento total do Worker. Mitigações: segredos só no Cloudflare, deploy com aprovação, auditoria de todo login.
+1. As funções de entrada (`usuario_entrar`, `sessao_criar`, `registrar_acesso`, `sessao_sistema_abrir`, `limite_consumir`) podem ser chamadas pelo `app_runtime`. Quem controlar o servidor (código ou segredo `DATABASE_URL`) consegue criar sessões. O RLS protege contra **erros de autorização** na aplicação, não contra o comprometimento total do servidor. Mitigações: segredos só na Vercel (marcados como Sensitive), deploy com aprovação, auditoria de todo login.
 2. O perfil técnico `sistema` (rotinas agendadas) tem políticas estreitas: caixa de entrada, alertas e execuções.
 
 ## Pendências por fase

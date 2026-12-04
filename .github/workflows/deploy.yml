@@ -46,12 +46,29 @@ jobs:
         run: bun run migrar
         env:
           DATABASE_URL_MIGRATIONS: ${{ secrets.DATABASE_URL_MIGRATIONS }}
+      # Build e publicação pela CLI da Vercel (o deploy automático por Git está
+      # desligado em vercel.json, para nada ir ao ar sem migrations, CI e aprovação).
+      # Cada environment do GitHub aponta para o seu projeto na Vercel.
+      - name: Baixar configuração do projeto na Vercel
+        run: bunx vercel@68.6.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
       - name: Build
-        run: bun run build
+        run: bunx vercel@68.6.0 build --prod --token="$VERCEL_TOKEN"
         env:
-          CLOUDFLARE_ENV: ${{ env.AMBIENTE }}
-      - name: Publicar no Cloudflare Workers
-        run: bunx wrangler deploy
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      - name: Login de teste ausente do build
+        run: |
+          if grep -rl -e 'LOGIN_DE_TESTE_DESENVOLVIMENTO' -e 'login-dev.server' .vercel/output; then
+            echo "::error::O login de teste apareceu no build publicado."; exit 1
+          fi
+      - name: Publicar na Vercel
+        run: bunx vercel@68.6.0 deploy --prebuilt --prod --token="$VERCEL_TOKEN"
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}

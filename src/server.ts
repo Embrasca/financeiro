@@ -1,6 +1,7 @@
 /**
- * Entrada do Worker: cabeçalhos de segurança, nonce da CSP por requisição,
- * página de erro com a marca e rotinas agendadas (Cron Triggers).
+ * Entrada do servidor (função da Vercel): cabeçalhos de segurança, nonce da CSP
+ * por requisição e página de erro com a marca. As rotinas agendadas chegam como
+ * requisições do Vercel Cron em /api/rotinas/<rotina>.
  */
 import "./lib/error-capture";
 
@@ -11,7 +12,7 @@ import { log } from "./lib/server/log.server";
 import { aplicarCabecalhos } from "./lib/server/seguranca.server";
 
 type ServerEntry = {
-  fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
+  fetch: (request: Request, ...resto: unknown[]) => Promise<Response> | Response;
 };
 
 // O router lê o nonce desta requisição (src/router.tsx).
@@ -67,24 +68,19 @@ function novoNonce(): string {
 }
 
 export default {
-  async fetch(request: Request, env: Env, ctx: ExecutionContext) {
+  async fetch(request: Request, ...resto: unknown[]) {
     const nonce = novoNonce();
-    const dev = env.APP_ENV === "development";
+    const dev = process.env.APP_ENV === "development";
     return nonces.run(nonce, async () => {
       let resposta: Response;
       try {
         const handler = await getServerEntry();
-        resposta = await normalizarErroSsr(await handler.fetch(request, env, ctx));
+        resposta = await normalizarErroSsr(await handler.fetch(request, ...resto));
       } catch (erro) {
         log("erro", "requisicao_falhou", { erro });
         resposta = paginaDeErro();
       }
       return aplicarCabecalhos(resposta, nonce, dev);
     });
-  },
-
-  async scheduled(controller: ScheduledController, _env: Env, ctx: ExecutionContext) {
-    const { executarRotinaAgendada } = await import("./rotinas/agendador.server");
-    ctx.waitUntil(executarRotinaAgendada(controller.cron));
   },
 };

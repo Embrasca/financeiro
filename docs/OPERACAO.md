@@ -4,11 +4,13 @@
 
 ## Ambientes
 
-| Ambiente | Worker | Banco (Neon `embrasca-financeiro`, `cool-rice-49901715`) | Deploy |
+| Ambiente | Projeto na Vercel | Banco (Neon `embrasca-financeiro`, `cool-rice-49901715`) | Deploy |
 |---|---|---|---|
 | Local | `vite dev` | Postgres local **ou** branch `testes` | — |
-| Testes | `embrasca-financeiro-testes` (workers.dev) | branch `testes` | GitHub Actions › Deploy › *Run workflow* |
+| Testes | `embrasca-financeiro-testes` (endereço `*.vercel.app` ou `financeiro-testes.embrasca.com.br`) | branch `testes` | GitHub Actions › Deploy › *Run workflow* |
 | Produção | `embrasca-financeiro` (`financeiro.embrasca.com.br`) | branch `producao` | automático após CI verde na `main`, com aprovação no environment `producao` |
+
+São **dois projetos separados na Vercel** (cada um com as suas variáveis e o seu domínio), para que um segredo de testes nunca abra a produção.
 
 ## Papéis do banco (uma vez por branch)
 
@@ -30,27 +32,29 @@ URLs (use o host **com `-pooler`**):
 
 Nunca em arquivo versionado nem em variável `VITE_*`.
 
-**Cloudflare** (por ambiente):
-```bash
-bunx wrangler secret put DATABASE_URL --env producao
-```
-Repita para `SESSION_SECRET` (gere com `openssl rand -hex 32`), `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_REDIRECT_URI`, `GRAPH_SITE_ID`, `APP_URL` e, na Fase 3, `ALERT_TEAMS_WEBHOOK_URL` e `ALERT_MAIL_FROM`. Troque `--env producao` por `--env testes` para o ambiente de testes.
+**Vercel** (em cada projeto: *Settings › Environment Variables*, ambiente **Production**, marcando **Sensitive** nos segredos):
 
-**GitHub** (Settings › Environments `testes` e `producao`): `DATABASE_URL_MIGRATIONS`, `CLOUDFLARE_API_TOKEN` (token com permissão só de *Workers Scripts: Edit*), `CLOUDFLARE_ACCOUNT_ID`. No environment `producao`, ative *Required reviewers*.
+`APP_ENV=production`, `AMBIENTE` (`testes` ou `producao`), `APP_URL`, `DATABASE_URL`, `SESSION_SECRET` (gere com `openssl rand -hex 32`), `CRON_SECRET` (idem), `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_REDIRECT_URI`, `GRAPH_SITE_ID` e, na Fase 3, `ALERT_TEAMS_WEBHOOK_URL` e `ALERT_MAIL_FROM`.
 
-**`DEV_LOGIN` nunca** é definido em ambiente publicado; o build falha se existir.
+Nunca cadastre `DEV_LOGIN` nem `DATABASE_URL_MIGRATIONS` na Vercel.
+
+**GitHub** (*Settings › Environments* `testes` e `producao`): `DATABASE_URL_MIGRATIONS`, `VERCEL_TOKEN` (criado em *Vercel › Account Settings › Tokens*, limitado ao time da Embrasca), `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` (do projeto daquele ambiente: *Project › Settings › General*). No environment `producao`, ative *Required reviewers*.
 
 ## Deploy
 
 1. Abra um PR para a `main`; o CI precisa passar (lint, tipos, testes, testes de banco, gitleaks, Semgrep).
-2. Após o merge, o workflow **Deploy** aplica as migrations na branch `producao` e publica o Worker (com aprovação).
+2. Após o merge, o workflow **Deploy** aplica as migrations na branch `producao`, gera o build com a CLI da Vercel e publica (com aprovação).
 3. Testes: Actions › Deploy › *Run workflow* (`testes`).
 
-## Proteções no Cloudflare
+O deploy automático por Git da Vercel fica **desligado** (`vercel.json`), para nada ir ao ar sem migrations, CI e aprovação. Não conecte o repositório para deploy automático.
 
-- DNS de `financeiro.embrasca.com.br` com proxy ativo; SSL *Full (strict)*; *Always Use HTTPS*; HSTS.
-- WAF › Rate limiting: `/auth/*` até 20 requisições/min por IP; `/api/anexos` (POST) até 30/min por IP. O Worker tem limites próprios equivalentes (bindings `LIMITE_LOGIN` e `LIMITE_UPLOAD`).
-- Opcional: Cloudflare Access na frente do domínio, exigindo a mesma identidade Microsoft.
+## Proteções na Vercel
+
+- **Domínio:** em *Project › Settings › Domains*, adicione `financeiro.embrasca.com.br`. A Vercel mostra o registro **CNAME** a criar no DNS atual do embrasca.com.br. Só esse registro é criado; o DNS do domínio continua onde está, e o e-mail do Microsoft 365 não é afetado. HTTPS e certificado são automáticos.
+- **Firewall › Rules › rate limiting:** `/auth/*` até 20 requisições/min por IP; `/api/anexos` (POST) até 30/min por IP. O sistema também tem limites próprios equivalentes, guardados no banco (`limite_consumir`, migração 0006).
+- **Firewall › Bot Protection** e **Attack Challenge Mode** (em caso de ataque) disponíveis no mesmo painel.
+- **Deployment Protection:** mantenha *Standard Protection* (os endereços de deploy que não são o domínio principal ficam protegidos).
+- **Cron Jobs** (*Project › Settings › Cron Jobs*): as três rotinas aparecem depois do primeiro deploy. Precisam do plano **Pro** (o Hobby só roda uma vez por dia). Sem `CRON_SECRET` cadastrado, a rota `/api/rotinas` recusa tudo.
 - Monitor externo de disponibilidade em `https://financeiro.embrasca.com.br/api/saude` (200 = ok, 503 = banco ou SharePoint indisponível).
 
 ## Primeiro administrador (uma vez por ambiente)
@@ -78,10 +82,13 @@ DATABASE_URL_MIGRATIONS=postgres://app_owner:...@<host>/financeiro?sslmode=requi
 
 | Segredo | Como trocar | Efeito |
 |---|---|---|
-| `SESSION_SECRET` | `wrangler secret put` | Encerra todas as sessões (todos entram de novo) |
-| `ENTRA_CLIENT_SECRET` | novo segredo no Entra → `wrangler secret put` → apagar o antigo | Nenhum |
-| Senha `app_runtime` | `ALTER ROLE` → `wrangler secret put DATABASE_URL` | Indisponibilidade de segundos |
-| `CLOUDFLARE_API_TOKEN` | recriar no Cloudflare → GitHub | Nenhum |
+| `SESSION_SECRET` | alterar na Vercel → novo deploy | Encerra todas as sessões (todos entram de novo) |
+| `CRON_SECRET` | alterar na Vercel → novo deploy | Nenhum |
+| `ENTRA_CLIENT_SECRET` | novo segredo no Entra → alterar na Vercel → novo deploy → apagar o antigo no Entra | Nenhum |
+| Senha `app_runtime` | `ALTER ROLE` → alterar `DATABASE_URL` na Vercel → novo deploy | Indisponibilidade de segundos |
+| `VERCEL_TOKEN` | recriar na Vercel → GitHub | Nenhum |
+
+Variáveis alteradas na Vercel só valem a partir do **próximo deploy** (Actions › Deploy, ou *Redeploy* no painel).
 
 Renovar o segredo do Entra antes do vencimento (anote a data aqui): **____/____/______**.
 
@@ -92,10 +99,10 @@ bun install
 ```
 
 ```bash
-cp .dev.vars.example .dev.vars
+cp .env.example .env.local
 ```
 
-Preencha `.dev.vars`. Para usar o login de teste, defina `DEV_LOGIN=true` (só funciona com `APP_ENV=development`). Com Postgres local, aplique as migrations e defina a senha do `app_runtime`:
+Preencha `.env.local`. Para usar o login de teste, defina `DEV_LOGIN=true` (só funciona com `APP_ENV=development`). Com Postgres local, aplique as migrations e defina a senha do `app_runtime`:
 
 ```bash
 DATABASE_URL_MIGRATIONS=postgres://app_owner:...@127.0.0.1:5432/financeiro bun run migrar

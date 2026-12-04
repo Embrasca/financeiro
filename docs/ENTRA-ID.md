@@ -1,6 +1,6 @@
 # Configuração do Microsoft Entra ID e do SharePoint
 
-Passo a passo para quem administra o Microsoft 365 da Embrasca. Ao final, você terá os valores das variáveis `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_REDIRECT_URI` e `GRAPH_SITE_ID` (veja `.dev.vars.example`). **Nenhum valor secreto vai para o repositório**: use `wrangler secret put` (ver `docs/OPERACAO.md`).
+Passo a passo para quem administra o Microsoft 365 da Embrasca. Ao final, você terá os valores das variáveis `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_REDIRECT_URI` e `GRAPH_SITE_ID` (veja `.env.example`). **Nenhum valor secreto vai para o repositório**: cadastre-os nas variáveis de ambiente do projeto na Vercel (ver `docs/OPERACAO.md`).
 
 > Recomendação: crie **dois registros de aplicativo**, um para **Testes** (com redirect para o endereço de testes e `http://localhost:3000`) e outro para **Produção** (somente `https://financeiro.embrasca.com.br`). Assim, um segredo de testes vazado não abre a produção.
 

@@ -1,6 +1,6 @@
 /**
- * Variáveis de ambiente do servidor, validadas. Segredos vêm de `wrangler secret`
- * (produção) ou `.dev.vars` (local) — nunca de VITE_* nem do bundle do cliente.
+ * Variáveis de ambiente do servidor, validadas. Segredos vêm das variáveis de
+ * ambiente da Vercel (produção/testes) ou do `.env.local` (local) — nunca de VITE_* nem do bundle do cliente.
  */
 import { z } from "zod";
 
@@ -18,6 +18,8 @@ const esquema = z.object({
   ENTRA_REDIRECT_URI: opcional,
   GRAPH_SITE_ID: opcional,
   SESSION_SECRET: opcional,
+  /** A Vercel envia em `Authorization: Bearer` nas chamadas do Vercel Cron. */
+  CRON_SECRET: opcional,
   ALERT_TEAMS_WEBHOOK_URL: opcional,
   ALERT_MAIL_FROM: opcional,
 });
