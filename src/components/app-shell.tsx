@@ -40,7 +40,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { iniciais } from "@/lib/dominio/formatos";
-import { ROTULO_PERFIL, type Acao, type Perfil } from "@/lib/perfis";
+import { ADMINISTRADOR, ROTULO_PERFIL, type Acao, type Perfil } from "@/lib/perfis";
 import { useUsuario } from "@/lib/usuario";
 import { cn } from "@/lib/utils";
 
@@ -169,14 +169,13 @@ const NAV: ItemNav[] = [
     acao: "auditoria.ver",
     emBreve: "Fase 3",
   },
-  { tipo: "secao", rotulo: "Administração", acao: "admin.ver" },
+  { tipo: "secao", rotulo: "Administração" },
   { to: "/admin/integracoes", rotulo: "Integrações", icone: HardDrive, acao: "admin.ver" },
   {
     to: "/admin/usuarios",
     rotulo: "Usuários e perfis",
     icone: Users,
-    acao: "admin.ver",
-    emBreve: "Fase 3",
+    acao: "usuarios.gerenciar",
   },
   {
     to: "/admin/regras",
@@ -295,10 +294,10 @@ function BarraLateral({ aoNavegar }: { aoNavegar?: () => void }) {
 
 function MenuUsuario() {
   const usuario = useUsuario();
-  const rotuloPerfis = usuario.perfis
-    .filter((p): p is Perfil => p in ROTULO_PERFIL)
-    .map((p) => ROTULO_PERFIL[p])
-    .join(" · ");
+  const rotuloPerfis = [
+    ...usuario.perfis.filter((p): p is Perfil => p in ROTULO_PERFIL).map((p) => ROTULO_PERFIL[p]),
+    ...(usuario.perfis.includes(ADMINISTRADOR) ? ["Administrador"] : []),
+  ].join(" · ");
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

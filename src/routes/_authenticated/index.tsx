@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -14,11 +14,17 @@ import { Progress } from "@/components/ui/progress";
 import { useCompetencia } from "@/lib/competencia-context";
 import { MESES, partesCompetencia } from "@/lib/dominio/competencia";
 import { exigirAcao } from "@/lib/guarda-rota";
-import { ROTULO_PERFIL, type Perfil } from "@/lib/perfis";
+import { pode, ROTULO_PERFIL, type Perfil } from "@/lib/perfis";
 import { useUsuario } from "@/lib/usuario";
 
 export const Route = createFileRoute("/_authenticated/")({
-  beforeLoad: exigirAcao("financeiro.ler"),
+  beforeLoad: (opcoes) => {
+    // Administrador de acessos sem perfil financeiro: vai direto para a tela de usuários.
+    const perfis = opcoes.context.sessao.usuario?.perfis;
+    if (!pode(perfis, "financeiro.ler") && pode(perfis, "usuarios.gerenciar"))
+      throw redirect({ to: "/admin/usuarios" });
+    return exigirAcao("financeiro.ler")(opcoes);
+  },
   head: () => ({ meta: [{ title: "Painel — Embrasca Financeiro" }] }),
   component: Painel,
 });

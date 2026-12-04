@@ -17,6 +17,8 @@ import {
   registrarAcesso,
 } from "@/lib/server/sessao.server";
 
+type SituacaoEntrada = "ok" | "nao_cadastrado" | "outra_conta" | "inativo" | "sem_perfil";
+
 export const Route = createFileRoute("/auth/callback")({
   server: {
     handlers: {
@@ -43,33 +45,28 @@ export const Route = createFileRoute("/auth/callback")({
 
         try {
           const id = await concluirLogin(code, estado);
+          // Quem pode entrar é decidido pelo cadastro no sistema (DECISOES D36).
           const { rows } = await semSessao(
             (c) =>
-              c.query<{ id: string }>(
-                "SELECT public.usuario_sincronizar($1, $2, $3, $4::perfil[]) AS id",
-                [id.oid, id.nome, id.email, `{${id.perfis.join(",")}}`],
+              c.query<{ usuario_id: string | null; situacao: SituacaoEntrada }>(
+                "SELECT usuario_id, situacao FROM public.usuario_entrar($1, $2)",
+                [id.oid, id.email],
               ),
             { ip, userAgent },
           );
-          const usuarioId = rows[0]!.id;
-          if (id.perfis.length === 0) {
+          const { usuario_id: usuarioId, situacao } = rows[0]!;
+          if (situacao !== "ok" || !usuarioId) {
             await registrarAcesso(
               "acesso_negado",
               usuarioId,
-              { motivo: "sem_funcao_atribuida" },
+              { motivo: situacao, email: id.email, nome: id.nome },
               ip,
               userAgent,
             );
-            return redirecionar("/sem-acesso", [limparOidc]);
+            return redirecionar(`/sem-acesso?motivo=${situacao}`, [limparOidc]);
           }
           const sessaoId = await criarSessao(usuarioId, ip, userAgent);
-          await registrarAcesso(
-            "login",
-            usuarioId,
-            { metodo: "entra_id", perfis: id.perfis },
-            ip,
-            userAgent,
-          );
+          await registrarAcesso("login", usuarioId, { metodo: "entra_id" }, ip, userAgent);
           return redirecionar("/", [
             limparOidc,
             cookieHost(COOKIE_SESSAO, sessaoId, MAX_AGE_SESSAO),

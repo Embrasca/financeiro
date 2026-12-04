@@ -12,6 +12,20 @@ export const ROTULO_PERFIL: Record<Perfil, string> = {
   ti: "TI",
 };
 
+export const DESCRICAO_PERFIL: Record<Perfil, string> = {
+  financeiro: "Lança cadastros, títulos, baixas e conciliação",
+  aprovador: "Aprova pagamentos e o fechamento do mês",
+  contador: "Consulta, exporta e faz ajustes contábeis",
+  ti: "Administra integrações; só consulta dados financeiros",
+};
+
+/**
+ * Papel extra, fora dos perfis financeiros: quem cadastra pessoas e define os
+ * perfis delas (tela Usuários e perfis). Vem do banco junto com os perfis.
+ */
+export const ADMINISTRADOR = "administrador" as const;
+export type Papel = Perfil | typeof ADMINISTRADOR;
+
 const LEITURA: Perfil[] = ["financeiro", "aprovador", "contador", "ti"];
 
 export const ACOES = {
@@ -39,25 +53,14 @@ export const ACOES = {
   "admin.ver": ["ti"],
   "admin.limites.ver": ["ti", "aprovador"],
   "admin.editar": ["ti"],
-} as const satisfies Record<string, readonly Perfil[]>;
+  "usuarios.gerenciar": [ADMINISTRADOR],
+} as const satisfies Record<string, readonly Papel[]>;
 
 export type Acao = keyof typeof ACOES;
 
 export function pode(perfis: readonly string[] | undefined | null, acao: Acao): boolean {
   if (!perfis) return false;
   return (ACOES[acao] as readonly string[]).some((p) => perfis.includes(p));
-}
-
-/**
- * Converte as Funções de aplicativo (claim `roles` do token) em perfis.
- * No Entra, cada pessoa é atribuída ao aplicativo com uma ou mais funções
- * cujo *Valor* é exatamente: financeiro, aprovador, contador ou ti.
- */
-export function perfisDasFuncoes(funcoes: readonly unknown[]): Perfil[] {
-  const conjunto = new Set(
-    funcoes.filter((f): f is string => typeof f === "string").map((f) => f.trim().toLowerCase()),
-  );
-  return PERFIS.filter((p) => conjunto.has(p));
 }
 
 /** Entidades que podem receber anexo (espelha o CHECK e a política RLS de `anexos`). */

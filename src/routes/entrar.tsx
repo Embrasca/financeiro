@@ -3,7 +3,7 @@ import { AlertTriangle, ShieldCheck } from "lucide-react";
 import { z } from "zod";
 import logoUrl from "@/assets/logo.svg";
 import { Button } from "@/components/ui/button";
-import { ROTULO_PERFIL, PERFIS } from "@/lib/perfis";
+import { ADMINISTRADOR, ROTULO_PERFIL, PERFIS } from "@/lib/perfis";
 import { obterSessaoAtual, opcoesDeLogin } from "@/lib/sessao.functions";
 
 const MENSAGENS: Record<string, string> = {
@@ -80,8 +80,8 @@ function Entrar() {
           )}
 
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <ShieldCheck className="size-4 text-success" /> Sem senha própria: o acesso é controlado
-            pela TI no Microsoft Entra ID.
+            <ShieldCheck className="size-4 text-success" /> Sem senha própria: entra quem tem conta
+            Microsoft 365 da Embrasca <strong>e</strong> foi cadastrado no sistema.
           </div>
         </div>
 
@@ -104,6 +104,15 @@ function Entrar() {
                   {ROTULO_PERFIL[p]}
                 </label>
               ))}
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  name="perfil"
+                  value={ADMINISTRADOR}
+                  className="size-4 accent-primary"
+                />{" "}
+                Administrador
+              </label>
             </div>
             <Button type="submit" variant="outline" className="w-full">
               Entrar como usuário de teste

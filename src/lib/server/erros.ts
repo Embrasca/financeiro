@@ -34,6 +34,7 @@ const MENSAGENS_BANCO: Record<string, string> = {
   "23514": "Dados inválidos: verifique os campos informados.",
   "23503": "Registro relacionado não encontrado.",
   "23502": "Campo obrigatório não informado.",
+  P0002: "Registro não encontrado.",
 };
 
 /** Converte erro do banco/código em ErroApp; desconhecidos viram mensagem genérica. */

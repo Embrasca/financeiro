@@ -53,16 +53,26 @@ Repita para `SESSION_SECRET` (gere com `openssl rand -hex 32`), `ENTRA_TENANT_ID
 - Opcional: Cloudflare Access na frente do domínio, exigindo a mesma identidade Microsoft.
 - Monitor externo de disponibilidade em `https://financeiro.embrasca.com.br/api/saude` (200 = ok, 503 = banco ou SharePoint indisponível).
 
+## Primeiro administrador (uma vez por ambiente)
+
+Depois das migrations, crie quem vai cadastrar os demais usuários. Use o e-mail da sua conta Microsoft 365 da Embrasca:
+
+```bash
+DATABASE_URL_MIGRATIONS=postgres://app_owner:...@<host>/financeiro?sslmode=require bun run criar-administrador -- --email voce@embrasca.com.br --nome "Seu Nome" --perfis aprovador
+```
+
+`--perfis` é opcional (financeiro, aprovador, contador, ti; separados por vírgula). Entre no sistema com essa conta e cadastre as demais pessoas em *Administração › Usuários e perfis*. Rodar de novo com o mesmo e-mail reativa o cadastro e devolve o papel de administrador (útil se alguém ficar sem acesso).
+
 ## Bloquear um usuário (urgente)
 
-1. Remova a pessoa dos grupos do sistema no Entra ID **e** revogue as sessões dela no Entra (*Revogar sessões*).
-2. No editor SQL do Neon (`producao`, como `app_owner`):
+1. Em *Administração › Usuários e perfis*, abra a pessoa e desmarque **Acesso ativo**. As sessões abertas são encerradas na hora e o login seguinte é recusado.
+2. Se a conta Microsoft dela estiver comprometida, revogue também as sessões no Entra (*Usuários › pessoa › Revogar sessões*).
+3. Sem acesso à tela (emergência), no editor SQL do Neon (`producao`, como `app_owner`):
    ```sql
    UPDATE usuarios SET ativo = false WHERE email = '<email>';
-   UPDATE sessoes SET encerrada_em = now(), motivo_encerramento = 'bloqueio'
-    WHERE usuario_id = (SELECT id FROM usuarios WHERE email = '<email>') AND encerrada_em IS NULL;
+   SELECT encerrar_sessoes_usuario(id, 'bloqueio') FROM usuarios WHERE email = '<email>';
    ```
-   As duas alterações ficam registradas na auditoria. O acesso cai na próxima requisição.
+   As alterações ficam registradas na auditoria.
 
 ## Trocar segredos
 

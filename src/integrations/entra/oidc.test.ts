@@ -33,7 +33,7 @@ async function token(
     tid: TENANT,
     name: "Ana Souza",
     preferred_username: "ana@embrasca.com.br",
-    roles: ["financeiro", "outra-funcao"],
+    roles: ["financeiro"],
     ...claims,
   })
     .setProtectedHeader({ alg: "RS256", kid: "k1" })
@@ -54,21 +54,19 @@ async function motivo(p: Promise<unknown>) {
 }
 
 describe("verificação do ID token do Entra ID", () => {
-  it("aceita token válido e lê o perfil das funções de aplicativo", async () => {
+  it("aceita token válido e devolve só a identidade (perfil vem do cadastro)", async () => {
     const id = await verificarIdToken(await token(), opcoes);
     expect(id).toMatchObject({
       oid: "oid-1",
       nome: "Ana Souza",
       email: "ana@embrasca.com.br",
-      perfis: ["financeiro"],
     });
+    // Funções de aplicativo no token são ignoradas.
+    expect(id).not.toHaveProperty("perfis");
   });
-  it("várias funções somam perfis", async () => {
-    const id = await verificarIdToken(await token({ roles: ["contador", "Aprovador"] }), opcoes);
-    expect(id.perfis).toEqual(["aprovador", "contador"]);
-  });
-  it("sem função atribuída → nenhum perfil", async () => {
-    expect((await verificarIdToken(await token({ roles: undefined }), opcoes)).perfis).toEqual([]);
+  it("prefere a claim email e normaliza para minúsculas", async () => {
+    const id = await verificarIdToken(await token({ email: "Ana.Souza@Embrasca.com.br" }), opcoes);
+    expect(id.email).toBe("ana.souza@embrasca.com.br");
   });
   it.each([
     ["assinatura de outra chave", () => token({}, { chave: outra }), "token_invalido"],

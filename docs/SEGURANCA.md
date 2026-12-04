@@ -63,9 +63,9 @@
 |---|---|---|
 | Sem senha própria: só Entra ID (OIDC, code + PKCE) | `src/integrations/entra/oidc.server.ts` | ✅ |
 | ID token validado: assinatura (JWKS do tenant), `iss`, `aud`, `exp`/`nbf`, `nonce`, `state`, `tid` | idem | ✅ testado (`oidc.test.ts`) |
-| Acesso só para pessoas liberadas no aplicativo (atribuição obrigatória), perfil por Função de aplicativo | `docs/ENTRA-ID.md` §3, `perfisDasFuncoes` | ✅ testado |
+| Só conta da Embrasca (locatário único + `tid`) **e** cadastrada no sistema; vínculo pelo `oid` no 1º login; perfis só pelo administrador de acessos | `usuario_entrar`, `usuario_cadastrar`/`usuario_alterar` (migração 0005), `admin/usuarios.tsx` | ✅ testado (`seguranca.test.ts`) |
 | Segundo fator obrigatório: Microsoft Authenticator (força de autenticação); recusa se `amr` não tiver `mfa` | `docs/ENTRA-ID.md` §4 | ✅ (política no Entra pendente) |
-| Pessoa liberada mas sem função → "Sem acesso"; tela *Acessos* com o motivo de cada falha | `routes/auth/callback.ts`, `admin/acessos.tsx` | ✅ |
+| Conta da Embrasca sem cadastro, desativada ou sem perfil → "Sem acesso"; tela *Acessos* com o motivo e o e-mail da tentativa | `routes/auth/callback.ts`, `admin/acessos.tsx` | ✅ |
 | Sessão: 30 min sem uso, 10 h no máximo, validada no banco | `sessao_validar` | ✅ testado |
 | Logout encerra a sessão e sai da Microsoft | `routes/auth/sair.ts` (somente POST) | ✅ |
 | Rate limiting em login e upload | bindings `LIMITE_LOGIN`/`LIMITE_UPLOAD` + regra de WAF | ✅ (regra de WAF a configurar) |

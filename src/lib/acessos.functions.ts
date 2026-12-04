@@ -32,12 +32,16 @@ export const listarAcessos = createServerFn({ method: "GET" })
         `SELECT a.id, a.acao, a.detalhes->>'motivo' AS motivo,
                 CASE WHEN jsonb_typeof(a.detalhes->'perfis') = 'array'
                      THEN ARRAY(SELECT jsonb_array_elements_text(a.detalhes->'perfis')) END AS perfis,
-                u.nome AS usuario, u.email, a.ip, left(a.user_agent, 160) AS navegador, a.criado_em
+                coalesce(u.nome, a.detalhes->>'nome') AS usuario,
+                coalesce(u.email, a.detalhes->>'email') AS email, a.ip, left(a.user_agent, 160) AS navegador, a.criado_em
          FROM auditoria a LEFT JOIN usuarios u ON u.id = a.usuario_id
          WHERE a.entidade = 'acesso'
            AND a.criado_em > now() - make_interval(days => $1)
            AND ($2::boolean = false OR a.acao IN ('login_falha', 'acesso_negado'))
-           AND ($3::text IS NULL OR u.nome ILIKE '%' || $3 || '%' OR u.email ILIKE '%' || $3 || '%' OR a.ip = $3)
+           AND ($3::text IS NULL
+                OR coalesce(u.nome, a.detalhes->>'nome') ILIKE '%' || $3 || '%'
+                OR coalesce(u.email, a.detalhes->>'email') ILIKE '%' || $3 || '%'
+                OR a.ip = $3)
          ORDER BY a.criado_em DESC
          LIMIT 500`,
         [data.dias, data.somenteFalhas, data.busca || null],

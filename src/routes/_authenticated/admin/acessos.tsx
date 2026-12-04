@@ -27,7 +27,7 @@ const ACAO: Record<
   logout: { rotulo: "Saiu", variante: "secondary" },
   sessao_expirada: { rotulo: "Sessão expirou", variante: "secondary" },
   login_falha: { rotulo: "Falha no login", variante: "destructive" },
-  acesso_negado: { rotulo: "Sem perfil", variante: "destructive" },
+  acesso_negado: { rotulo: "Recusado", variante: "destructive" },
 };
 
 function Acessos() {
@@ -89,9 +89,10 @@ function Acessos() {
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Pessoas que <strong>não estão liberadas</strong> no aplicativo são barradas pela própria
-        Microsoft e não chegam ao sistema: veja em Entra › Aplicativos empresariais › Embrasca
-        Financeiro › <em>Logs de entrada</em>.
+        Contas Microsoft <strong>de fora da Embrasca</strong> são barradas pela própria Microsoft e
+        não chegam ao sistema: veja em Entra › Aplicativos empresariais › Embrasca Financeiro ›{" "}
+        <em>Logs de entrada</em>. Contas da Embrasca sem cadastro aparecem aqui como{" "}
+        <em>Recusado</em>.
       </p>
 
       {q.isLoading && <Carregando />}

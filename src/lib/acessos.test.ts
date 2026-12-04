@@ -8,7 +8,10 @@ describe("explicação dos motivos de falha de login", () => {
       "provedor:interaction_required",
       "state_invalido",
       "sem_mfa",
-      "sem_funcao_atribuida",
+      "nao_cadastrado",
+      "outra_conta",
+      "inativo",
+      "sem_perfil",
       "troca_de_codigo_falhou",
       "token_invalido:ERR_JWT_EXPIRED",
       "nonce_divergente",
@@ -20,6 +23,6 @@ describe("explicação dos motivos de falha de login", () => {
       expect(e?.texto, m).not.toBe(m);
     }
     expect(explicarMotivo(null)).toBeNull();
-    expect(explicarMotivo("sem_funcao_atribuida")?.acao).toContain("atribua uma função");
+    expect(explicarMotivo("nao_cadastrado")?.acao).toContain("Usuários e perfis");
   });
 });

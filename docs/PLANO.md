@@ -117,7 +117,7 @@ Convenções: `id uuid default gen_random_uuid()`, `criado_em/atualizado_em time
 
 | Tabela | Campos principais | Observações / garantias |
 |---|---|---|
-| `usuarios` | oid_entra (único), nome, email, perfis `perfil[]`, ativo, ultimo_login_em | sincronizada a cada login; perfil vem só do Entra |
+| `usuarios` | email (único), oid_entra (vinculado no 1º login), nome, perfis `perfil[]`, administrador, ativo, ultimo_login_em | cadastrada pelo administrador de acessos (D36); sem cadastro não há login |
 | `sessoes` | id_hash (SHA-256 do ID do cookie), usuario_id, criada_em, ultimo_uso_em, expira_absoluta_em, ip, user_agent, encerrada_em | acesso só por funções SECURITY DEFINER (`sessao_criar/validar/encerrar`); cookie guarda o ID bruto, banco só o hash |
 | `auditoria` | acao, entidade, entidade_id, antes, depois, usuario_id, ip, user_agent, criado_em | runtime: só INSERT/SELECT; trigger impede UPDATE/DELETE até pelo dono |
 | `configuracoes` | chave, valor jsonb | limite de aprovação, N dias parceiro novo, N dias dados bancários, horário comercial, contas padrão (clientes, fornecedores, juros, multa, descontos, tarifas, rendimentos, impostos a recolher) |

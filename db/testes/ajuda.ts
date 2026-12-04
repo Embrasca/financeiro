@@ -23,20 +23,33 @@ afterAll(async () => {
 export const runtime = () => pool(urls().runtime);
 export const dono = () => pool(urls().dono);
 
-/** Cria (ou atualiza) um usuário e uma sessão; devolve o hash da sessão. */
-export async function criarSessao(perfis: Perfil[], apelido = perfis.join("-") || "sem-perfil") {
+/**
+ * Cadastra (como dono do banco) e faz o "login" pelo mesmo caminho da aplicação
+ * (usuario_entrar → sessao_criar). Devolve o hash da sessão.
+ */
+export async function criarSessao(
+  perfis: Perfil[],
+  apelido = perfis.join("-") || "sem-perfil",
+  opcoes: { administrador?: boolean } = {},
+) {
+  const email = `${apelido}@teste.local`;
+  await dono().query("SELECT public.usuario_definir_pelo_dono($1, $2, $3::perfil[], $4)", [
+    email,
+    `Usuário ${apelido}`,
+    `{${perfis.join(",")}}`,
+    opcoes.administrador ?? false,
+  ]);
   const p = runtime();
-  const oid = `teste-${apelido}`;
-  const { rows } = await p.query<{ id: string }>(
-    "SELECT public.usuario_sincronizar($1, $2, $3, $4::perfil[]) AS id",
-    [oid, `Usuário ${apelido}`, `${apelido}@teste.local`, `{${perfis.join(",")}}`],
+  const { rows } = await p.query<{ usuario_id: string; situacao: string }>(
+    "SELECT * FROM public.usuario_entrar($1, $2)",
+    [`teste-${apelido}`, email],
   );
-  const usuarioId = rows[0]!.id;
+  const usuarioId = rows[0]!.usuario_id;
   const hash = randomBytes(32).toString("hex");
-  if (perfis.length > 0) {
+  if (rows[0]!.situacao === "ok") {
     await p.query("SELECT public.sessao_criar($1, $2, '127.0.0.1', 'vitest')", [usuarioId, hash]);
   }
-  return { hash, usuarioId };
+  return { hash, usuarioId, situacao: rows[0]!.situacao };
 }
 
 /** Executa fn numa transação do app_runtime com o contexto da sessão. */

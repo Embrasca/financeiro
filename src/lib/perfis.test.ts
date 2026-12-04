@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACOES, pode, perfisDasFuncoes, podeEnviarAnexo, type Acao } from "./perfis";
+import { ACOES, pode, podeEnviarAnexo, type Acao } from "./perfis";
 
 describe("matriz de ações", () => {
   it("ti só lê e administra — nunca lança, aprova, exporta ou fecha", () => {
@@ -44,14 +44,15 @@ describe("matriz de ações", () => {
   });
 });
 
-describe("funções de aplicativo do Entra ID → perfis", () => {
-  it("aceita só os quatro valores, sem diferenciar maiúsculas", () => {
-    expect(perfisDasFuncoes(["Financeiro", "aprovador", "admin", 42])).toEqual([
-      "financeiro",
-      "aprovador",
-    ]);
-    expect(perfisDasFuncoes([])).toEqual([]);
-    expect(perfisDasFuncoes(["sistema"])).toEqual([]);
+describe("administrador de acessos", () => {
+  it("só o administrador gerencia usuários — nenhum perfil financeiro, nem a TI", () => {
+    for (const p of ["financeiro", "aprovador", "contador", "ti"])
+      expect(pode([p], "usuarios.gerenciar"), p).toBe(false);
+    expect(pode(["administrador"], "usuarios.gerenciar")).toBe(true);
+  });
+  it("ser administrador não dá acesso aos dados financeiros", () => {
+    expect(pode(["administrador"], "financeiro.ler")).toBe(false);
+    expect(pode(["administrador"], "admin.editar")).toBe(false);
   });
 });
 

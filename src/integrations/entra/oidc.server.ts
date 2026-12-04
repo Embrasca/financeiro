@@ -7,7 +7,6 @@
  */
 import { generateCodeVerifier, generateState, MicrosoftEntraId } from "arctic";
 import { createRemoteJWKSet, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from "jose";
-import { perfisDasFuncoes, type Perfil } from "@/lib/perfis";
 import { exigir } from "@/lib/server/env.server";
 import { hmac, hmacConfere } from "@/lib/server/sessao.server";
 
@@ -82,11 +81,14 @@ function jwksDoTenant(tenant: string): JWTVerifyGetKey {
   return jwksCache.jwks;
 }
 
+/**
+ * Quem a Microsoft confirmou. NÃO traz perfil: quem entra e com qual perfil é
+ * decidido pelo cadastro no sistema (usuario_entrar — DECISOES D36).
+ */
 export interface IdentidadeEntra {
   oid: string;
   nome: string;
   email: string;
-  perfis: Perfil[];
 }
 
 export class FalhaLogin extends Error {
@@ -129,8 +131,8 @@ export async function verificarIdToken(
   const amr = payload.amr;
   if (Array.isArray(amr) && !amr.includes("mfa")) throw new FalhaLogin("sem_mfa");
 
-  // Perfis: Funções de aplicativo atribuídas à pessoa no Entra (DECISOES D35).
-  const funcoes = Array.isArray(payload.roles) ? (payload.roles as unknown[]) : [];
+  // E-mail usado só para achar o cadastro no PRIMEIRO login; depois vale o oid.
+  // Locatário único + tid conferido: só contas do diretório da Embrasca chegam aqui.
   const email = String(payload.email ?? payload.preferred_username ?? "").toLowerCase();
   const nome = String(payload.name ?? email ?? "Usuário");
 
@@ -138,7 +140,6 @@ export async function verificarIdToken(
     oid: String(payload.oid),
     nome: nome.slice(0, 200),
     email: email.slice(0, 320),
-    perfis: perfisDasFuncoes(funcoes),
   };
 }
 

@@ -18,25 +18,27 @@ Passo a passo para quem administra o Microsoft 365 da Embrasca. Ao final, você 
 
 **Certificados e segredos › Novo segredo do cliente** (validade máxima de 12 meses; anote a data de renovação em `docs/OPERACAO.md`). Copie o **Valor** uma única vez → `ENTRA_CLIENT_SECRET`.
 
-## 3. Quem pode entrar e com qual perfil (sem grupos)
+## 3. Quem pode entrar e com qual perfil (cadastro no sistema)
 
-O acesso é concedido **pessoa por pessoa**, com o perfil escolhido na hora (Funções de aplicativo).
+São **duas travas**, e a pessoa precisa passar pelas duas:
 
-1. **Registros de aplicativo › Embrasca Financeiro › Funções de aplicativo › Criar função**. Crie quatro, todas com *Tipos de membros permitidos* = **Usuários/Grupos** e *habilitada*:
+1. **Conta Microsoft 365 da Embrasca** — garantida pelo Entra: o aplicativo é de **locatário único** (passo 1.3), e o sistema confere o `tid` do token. Conta pessoal (outlook.com, hotmail) ou de outra empresa é recusada pela Microsoft.
+2. **Cadastro no sistema** — o administrador cadastra a pessoa pelo **e-mail** em *Administração › Usuários e perfis* e marca os perfis (Financeiro, Aprovador, Contador, TI). Sem cadastro ativo, a pessoa **não entra**, mesmo com conta Microsoft válida (aparece como *Recusado* em *Acessos*).
 
-   | Nome de exibição | Valor (exatamente assim) | Descrição |
-   |---|---|---|
-   | Financeiro | `financeiro` | Lança cadastros, títulos, baixas e conciliação |
-   | Aprovador | `aprovador` | Aprova pagamentos e o fechamento do mês |
-   | Contador | `contador` | Consulta, exporta e faz ajustes contábeis |
-   | TI | `ti` | Administra integrações; só consulta dados financeiros |
+No primeiro login, a conta Microsoft com o e-mail cadastrado é **vinculada** ao cadastro (pelo identificador imutável `oid`). Daí em diante vale o vínculo, não o e-mail.
 
-2. **Aplicativos empresariais › Embrasca Financeiro › Propriedades**: *Atribuição necessária?* = **Sim** (quem não estiver na lista é barrado pela própria Microsoft).
-3. **Usuários e grupos › Adicionar usuário/grupo**: escolha a **pessoa** e, em *Selecionar uma função*, o perfil. Para dar dois perfis à mesma pessoa, adicione-a duas vezes, uma com cada função. Convidados (o contador externo) entram do mesmo jeito.
-4. **Configuração do token**: a declaração `groups` não é mais usada (pode ser removida). Mantenha a declaração opcional `email` no token de ID.
-5. **Permissões de API**: além de `User.Read`, `email` e `Sites.Selected`, adicione as delegadas `openid` e `profile` e clique em **Conceder consentimento do administrador**.
+Configuração no Entra (nada de funções nem de grupos):
 
-Para tirar o acesso de alguém: remova a pessoa em *Usuários e grupos*; a sessão no sistema também pode ser encerrada na hora (`docs/OPERACAO.md`).
+1. **Funções de aplicativo**: não crie nenhuma (se existirem de uma configuração anterior, podem ser apagadas — o sistema ignora a claim `roles`).
+2. **Aplicativos empresariais › Embrasca Financeiro › Propriedades**: *Atribuição necessária?* = **Não** (o controle de quem entra fica no cadastro do sistema). Se quiser uma trava extra, pode deixar **Sim** e adicionar cada pessoa em *Usuários e grupos* (sem escolher função) — aí terá de liberar a pessoa nos dois lugares.
+3. **Configuração do token › Adicionar declaração opcional › ID › `email`**. O sistema usa `email` (ou, na falta, `preferred_username`) só para achar o cadastro no primeiro login.
+4. **Permissões de API** (delegadas): `openid`, `profile`, `email`, `User.Read` → **Conceder consentimento do administrador**.
+
+**Contador de fora da empresa**: precisa de uma conta no diretório da Embrasca — uma conta Microsoft 365 da Embrasca (ex.: `contador@embrasca.com.br`) ou um **convidado** (B2B). No cadastro do sistema use o e-mail com que ele entra.
+
+**Primeiro administrador** (uma vez só): `bun run criar-administrador` (`docs/OPERACAO.md`). Depois disso, tudo é feito pela tela.
+
+Para tirar o acesso de alguém: em *Usuários e perfis*, desmarque **Acesso ativo** — as sessões abertas caem na hora.
 
 ## 4. Microsoft Authenticator obrigatório (Acesso Condicional)
 
@@ -54,7 +56,7 @@ A política padrão da Microsoft "MFA for all users" aceita qualquer segundo fat
 ## Onde ver problemas de login
 
 - **No sistema** (perfis TI, Aprovador, Contador): *Controle › Acessos (logins)* mostra cada entrada, saída e falha, com o motivo e o que fazer.
-- **No Entra**: *Aplicativos empresariais › Embrasca Financeiro › Logs de entrada* — inclusive de quem foi barrado antes de chegar ao sistema (por não estar liberado ou não passar no Authenticator).
+- **No Entra**: *Aplicativos empresariais › Embrasca Financeiro › Logs de entrada* — inclusive de quem foi barrado antes de chegar ao sistema (conta de fora da Embrasca ou sem passar no Authenticator).
 
 ## 5. Permissão no SharePoint (Sites.Selected)
 

@@ -1,5 +1,8 @@
+import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { como, comSessao, criarConta, criarSessao, dono, falhaCom, runtime, unico } from "./ajuda";
+
+const randomHash = () => randomBytes(32).toString("hex");
 
 const CNPJ_VALIDO = "11222333000181";
 const CPF_VALIDO = "52998224725";
@@ -230,25 +233,156 @@ describe("Sessões", () => {
     expect(n).toBe(0);
   });
 
-  it("usuário sem grupos não recebe sessão e perde as abertas", async () => {
-    const { hash, usuarioId } = await criarSessao(["financeiro"], "perde-grupo");
-    await runtime().query(
-      "SELECT usuario_sincronizar('teste-perde-grupo', 'X', 'x@teste.local', '{}')",
+  it("perfil técnico 'sistema' não pode ser atribuído a pessoas", async () => {
+    await falhaCom(
+      dono().query(
+        "SELECT usuario_definir_pelo_dono('p@t.local', 'P', '{sistema}'::perfil[], false)",
+      ),
+      "22023",
     );
+  });
+});
+
+describe("Acesso cadastrado no sistema (D36)", () => {
+  const entrar = (oid: string, email: string) =>
+    runtime()
+      .query<{ usuario_id: string | null; situacao: string }>(
+        "SELECT * FROM usuario_entrar($1, $2)",
+        [oid, email],
+      )
+      .then((r) => r.rows[0]!);
+
+  it("conta Microsoft válida sem cadastro não entra", async () => {
+    expect(await entrar(unico("oid-"), `${unico("ninguem")}@embrasca.com.br`)).toEqual({
+      usuario_id: null,
+      situacao: "nao_cadastrado",
+    });
+    expect((await entrar(unico("oid-"), "")).situacao).toBe("nao_cadastrado");
+  });
+
+  it("cadastro pelo e-mail é vinculado ao oid no primeiro login; depois vale o oid", async () => {
+    const { hash } = await criarSessao([], unico("adm"), { administrador: true });
+    const email = `${unico("contador")}@Embrasca.com.br`;
+    const id = await comSessao(hash, async (c) => {
+      const { rows } = await c.query<{ id: string }>(
+        "SELECT usuario_cadastrar($1, 'Contador', '{contador}'::perfil[], false) AS id",
+        [email],
+      );
+      return rows[0]!.id;
+    });
+    const oid = unico("oid-");
+    expect(await entrar(oid, email.toLowerCase())).toEqual({ usuario_id: id, situacao: "ok" });
+    // Mesmo oid, e-mail diferente no token: continua sendo a mesma pessoa.
+    expect(await entrar(oid, "outro@embrasca.com.br")).toEqual({ usuario_id: id, situacao: "ok" });
+    // Outra conta Microsoft com o mesmo e-mail não "toma" o cadastro.
+    expect((await entrar(unico("oid-"), email)).situacao).toBe("outra_conta");
+    // Perfis vêm do cadastro.
+    const sessao = randomHash();
+    await runtime().query("SELECT sessao_criar($1, $2, null, null)", [id, sessao]);
+    const v = await runtime().query("SELECT perfis FROM sessao_validar($1)", [sessao]);
+    expect(v.rows[0].perfis).toEqual(["contador"]);
+  });
+
+  it("desativar ou tirar todos os perfis encerra as sessões e bloqueia o login", async () => {
+    const { hash: adm } = await criarSessao([], unico("adm"), { administrador: true });
+    const apelido = unico("fin");
+    const { hash, usuarioId } = await criarSessao(["financeiro"], apelido);
+    const alterar = (perfis: string, ativo: boolean) =>
+      comSessao(adm, (c) =>
+        c.query("SELECT usuario_alterar($1, $2, 'F', $3::perfil[], false, $4)", [
+          usuarioId,
+          `${apelido}@teste.local`,
+          perfis,
+          ativo,
+        ]),
+      );
+    await alterar("{}", true);
     expect((await runtime().query("SELECT * FROM sessao_validar($1)", [hash])).rows).toHaveLength(
       0,
     );
+    expect((await entrar(`teste-${apelido}`, "")).situacao).toBe("sem_perfil");
     await falhaCom(
-      runtime().query("SELECT sessao_criar($1, $2, null, null)", [usuarioId, "a".repeat(64)]),
+      runtime().query("SELECT sessao_criar($1, $2, null, null)", [usuarioId, randomHash()]),
+      "42501",
+    );
+    await alterar("{financeiro}", false);
+    expect((await entrar(`teste-${apelido}`, "")).situacao).toBe("inativo");
+  });
+
+  it("só o administrador cadastra e altera; nenhum perfil financeiro (nem a TI) consegue", async () => {
+    for (const p of ["financeiro", "aprovador", "contador", "ti"] as const) {
+      await falhaCom(
+        como([p], (c) =>
+          c.query("SELECT usuario_cadastrar($1, 'X', '{aprovador}'::perfil[], true)", [
+            `${unico("x")}@embrasca.com.br`,
+          ]),
+        ),
+        "EMB12",
+      );
+    }
+    // E ninguém escreve direto na tabela.
+    await falhaCom(
+      como(["ti"], (c) => c.query("UPDATE usuarios SET administrador = true")),
+      "42501",
+    );
+    // A função do dono não é executável pela aplicação.
+    await falhaCom(
+      runtime().query("SELECT usuario_definir_pelo_dono('a@b.com', 'A', '{}'::perfil[], true)"),
       "42501",
     );
   });
 
-  it("perfil técnico 'sistema' não pode ser atribuído a pessoas", async () => {
+  it("administrador não tira o próprio acesso nem cadastra e-mail inválido ou repetido", async () => {
+    const apelido = unico("adm");
+    const { hash, usuarioId } = await criarSessao([], apelido, { administrador: true });
     await falhaCom(
-      runtime().query("SELECT usuario_sincronizar('pessoa', 'P', 'p@t.local', '{sistema}')"),
-      "22023",
+      comSessao(hash, (c) =>
+        c.query("SELECT usuario_alterar($1, $2, 'A', '{}'::perfil[], false, true)", [
+          usuarioId,
+          `${apelido}@teste.local`,
+        ]),
+      ),
+      "EMB13",
     );
+    await falhaCom(
+      comSessao(hash, (c) =>
+        c.query("SELECT usuario_cadastrar('sem-arroba', 'X', '{}'::perfil[], false)"),
+      ),
+      "EMB13",
+    );
+    await falhaCom(
+      comSessao(hash, (c) =>
+        c.query("SELECT usuario_cadastrar($1, 'X', '{}'::perfil[], false)", [
+          `${apelido.toUpperCase()}@teste.local`,
+        ]),
+      ),
+      "23505",
+    );
+  });
+
+  it("administrador sem perfil financeiro entra mas não lê dados financeiros", async () => {
+    const { hash, situacao } = await criarSessao([], unico("adm"), { administrador: true });
+    expect(situacao).toBe("ok");
+    const v = await runtime().query("SELECT perfis FROM sessao_validar($1)", [hash]);
+    expect(v.rows[0].perfis).toEqual(["administrador"]);
+    const n = await comSessao(
+      hash,
+      async (c) => (await c.query("SELECT * FROM contas_contabeis")).rowCount,
+    );
+    expect(n).toBe(0);
+  });
+
+  it("desvincular libera o e-mail para a nova conta Microsoft", async () => {
+    const { hash: adm } = await criarSessao([], unico("adm"), { administrador: true });
+    const apelido = unico("rec");
+    const { usuarioId } = await criarSessao(["contador"], apelido);
+    const email = `${apelido}@teste.local`;
+    expect((await entrar(unico("nova-conta-"), email)).situacao).toBe("outra_conta");
+    await comSessao(adm, (c) => c.query("SELECT usuario_desvincular($1)", [usuarioId]));
+    expect(await entrar(unico("nova-conta-"), email)).toEqual({
+      usuario_id: usuarioId,
+      situacao: "ok",
+    });
   });
 });
 

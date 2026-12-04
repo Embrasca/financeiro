@@ -4,7 +4,7 @@ export function explicarMotivo(motivo: string | null): { texto: string; acao?: s
   if (motivo === "provedor:access_denied")
     return {
       texto: "A Microsoft recusou ou a pessoa cancelou o login.",
-      acao: "Confira se a pessoa está liberada no aplicativo (Usuários e grupos).",
+      acao: "Veja os Logs de entrada do aplicativo no Entra.",
     };
   if (motivo.startsWith("provedor:"))
     return {
@@ -21,10 +21,26 @@ export function explicarMotivo(motivo: string | null): { texto: string; acao?: s
       texto: "Entrou sem o segundo fator (Authenticator).",
       acao: "Confira a política de Acesso Condicional.",
     };
-  if (motivo === "sem_funcao_atribuida")
+  if (motivo === "nao_cadastrado")
     return {
-      texto: "Conta Microsoft liberada no aplicativo, mas sem função (perfil).",
-      acao: "No Entra, atribua uma função: Financeiro, Aprovador, Contador ou TI.",
+      texto: "Conta Microsoft da Embrasca válida, mas a pessoa não está cadastrada no sistema.",
+      acao: "Se ela deve entrar, cadastre o e-mail em Administração › Usuários e perfis.",
+    };
+  if (motivo === "outra_conta")
+    return {
+      texto:
+        "O e-mail já está ligado a outra conta Microsoft (ex.: conta recriada no Microsoft 365).",
+      acao: "Em Usuários e perfis, use “Desvincular conta Microsoft” e peça para entrar de novo.",
+    };
+  if (motivo === "inativo")
+    return {
+      texto: "Cadastro desativado.",
+      acao: "Reative em Usuários e perfis, se for o caso.",
+    };
+  if (motivo === "sem_perfil" || motivo === "sem_funcao_atribuida")
+    return {
+      texto: "Cadastrada no sistema, mas sem nenhum perfil.",
+      acao: "Em Usuários e perfis, marque Financeiro, Aprovador, Contador ou TI.",
     };
   if (motivo === "troca_de_codigo_falhou")
     return {
@@ -38,7 +54,8 @@ export function explicarMotivo(motivo: string | null): { texto: string; acao?: s
     };
   if (motivo === "nonce_divergente")
     return { texto: "Resposta de login não corresponde a esta tentativa (possível repetição)." };
-  if (motivo === "tenant_divergente") return { texto: "Conta de outra organização Microsoft." };
+  if (motivo === "tenant_divergente")
+    return { texto: "Conta de outra organização Microsoft (não é da Embrasca)." };
   if (motivo === "erro_interno")
     return { texto: "Erro interno do sistema.", acao: "Veja os logs do servidor." };
   return { texto: motivo };

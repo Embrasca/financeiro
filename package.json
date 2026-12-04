@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:db": "vitest run --config vitest.db.config.ts",
-    "migrar": "bun scripts/migrar.ts"
+    "migrar": "bun scripts/migrar.ts",
+    "criar-administrador": "bun scripts/criar-administrador.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "7.0.10",
