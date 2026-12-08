@@ -1,9 +1,8 @@
 /**
  * Roda no build da Vercel (vercel.json › buildCommand), antes do build do app.
- * - Deploy de produção do projeto (VERCEL_ENV=production): aplica as migrations
- *   pendentes com DATABASE_URL_MIGRATIONS (variável do projeto na Vercel,
- *   somente no ambiente Production). Sem a variável, o build falha: nunca
- *   publica código novo sobre um banco desatualizado.
+ * - Deploy de produção do projeto (VERCEL_ENV=production): se a variável
+ *   DATABASE_URL_MIGRATIONS existir na Vercel (só em Production), aplica as
+ *   migrations pendentes; se não existir, segue sem tocar no banco.
  * - Preview e desenvolvimento: não toca no banco.
  */
 import { migrar } from "./migrar";
@@ -15,10 +14,12 @@ if (ambiente !== "production") {
 }
 const url = process.env.DATABASE_URL_MIGRATIONS;
 if (!url) {
-  console.error(
-    "Build recusado: defina DATABASE_URL_MIGRATIONS nas variáveis do projeto na Vercel (Production).",
+  // Sem a variável, o build segue: as migrations são aplicadas direto no Neon
+  // (o controle em _migracoes impede reaplicar). Ver docs/OPERACAO.md › Deploy.
+  console.log(
+    "migrations: DATABASE_URL_MIGRATIONS não definida na Vercel; nada aplicado no build.",
   );
-  process.exit(1);
+  process.exit(0);
 }
 migrar(url).catch((e: Error) => {
   console.error(e.message);

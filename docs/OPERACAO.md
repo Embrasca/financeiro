@@ -36,7 +36,7 @@ Nunca em arquivo versionado nem em variável `VITE_*`.
 
 `APP_ENV=production`, `AMBIENTE` (`testes` ou `producao`), `APP_URL`, `DATABASE_URL`, `SESSION_SECRET` (gere com `openssl rand -hex 32`), `CRON_SECRET` (idem), `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_REDIRECT_URI`, `GRAPH_SITE_ID`, `GRAPH_LIBRARY` (só se a biblioteca não se chamar `Sistema Financeiro`) e, na Fase 3, `ALERT_TEAMS_WEBHOOK_URL` e `ALERT_MAIL_FROM`.
 
-`DATABASE_URL_MIGRATIONS` (conexão do `app_owner` da branch do Neon daquele projeto, host **sem** `-pooler`) também vai na Vercel, só no ambiente **Production**: o build aplica as migrations pendentes antes de publicar e falha se ela faltar.
+`DATABASE_URL_MIGRATIONS` é opcional na Vercel (só no ambiente **Production**): se existir, o build aplica as migrations pendentes; se não existir, as migrations são aplicadas direto no Neon (como em 08/12/2026, verificadas pela impressão digital da estrutura). A tabela `_migracoes` impede aplicar duas vezes.
 
 Nunca cadastre `DEV_LOGIN` na Vercel.
 
@@ -48,7 +48,7 @@ Igual aos outros projetos da Embrasca: os dois projetos da Vercel (testes e prod
 
 1. Push na `main` → a Vercel gera o build de cada projeto: `bun run build:vercel` aplica as migrations pendentes no banco daquele projeto (`scripts/migrar-no-deploy.ts`) e depois gera o app.
 2. O CI do GitHub (lint, tipos, testes, testes de banco, gitleaks, Semgrep) roda em paralelo. Para a Vercel esperar o CI antes de publicar, ative em cada projeto *Settings › Deployment Checks* com os checks do CI.
-3. Se o build falhar (migration com erro, `DATABASE_URL_MIGRATIONS` ausente, `DEV_LOGIN` definido), nada é publicado e a versão anterior continua no ar.
+3. Se o build falhar (migration com erro, `DEV_LOGIN` definido), nada é publicado e a versão anterior continua no ar.
 
 ## Proteções na Vercel
 
