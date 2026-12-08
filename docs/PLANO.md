@@ -15,7 +15,7 @@ Legenda de status: ⬜ a fazer · 🟨 em andamento · ✅ pronto · ⏸️ adia
 | Definir perfis, valor-limite de aprovação e categorias com o gestor | 🟨 perfis ✅; limite e categorias pendentes (responsável) | Perfis: Financeiro, Aprovador, Contador, TI + Administrador de acessos (D36). Limite provisório R$ 10.000,00 (`aprovacao.limite_valor`). |
 | Confirmar o plano do Microsoft 365 e as licenças | ✖ removido | Não é mais necessário: sem Acesso Condicional (D38). |
 | Escolher a hospedagem e criar o repositório Git | ✅ | Vercel (D37); repositório `embrasca/financeiro`. Pendente: criar a branch `main` e protegê-la (revisão R4). |
-| Criar o projeto no Neon com bancos de teste e de produção | ✅ | `embrasca-financeiro`, branches `producao` e `testes` (D23). Migrations 0001–0008 aplicadas na `testes` em 08/12; `producao` recebe pelo deploy. |
+| Criar o projeto no Neon com bancos de teste e de produção | ✅ | `embrasca-financeiro`, branches `producao` e `testes` (D23). Os dois bancos ainda estão vazios: as migrations 0001–0008 entram pelo workflow *Deploy* (`testes` manual; `producao` após merge na `main`), que precisa do segredo `DATABASE_URL_MIGRATIONS` nos environments do GitHub. |
 | Configurar subdomínio, DNS, Cloudflare e HTTPS | ✅ (Cloudflare substituído) | Vercel + CNAME `financeiro.embrasca.com.br`, HTTPS automático (feito pelo responsável). Cloudflare deixou de ser usado (D37). |
 | Ativar segundo fator e DNSSEC no Registro.br | ⬜ pendente (responsável) | Proteção da conta do domínio; independe do sistema. |
 | Registrar o aplicativo no Entra ID (endereço de retorno, grupos, Sites.Selected) | ⬜ pendente (responsável) | Refazer no modelo simplificado: sem grupos e sem funções (`docs/ENTRA-ID.md` §1–3 e §5.2). |
