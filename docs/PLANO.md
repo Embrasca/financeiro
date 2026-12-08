@@ -14,8 +14,8 @@ Legenda de status: ⬜ a fazer · 🟨 em andamento · ✅ pronto · ⏸️ adia
 | Pedir ao contador o plano de contas, o layout de importação, o regime tributário e as retenções | ⬜ pendente (responsável) | Até chegar, o sistema funciona com plano e layout de exemplo; retenções IRRF/ISS/INSS/PIS/COFINS/CSLL já cadastradas sem conta. |
 | Definir perfis, valor-limite de aprovação e categorias com o gestor | 🟨 perfis ✅; limite e categorias pendentes (responsável) | Perfis: Financeiro, Aprovador, Contador, TI + Administrador de acessos (D36). Limite provisório R$ 10.000,00 (`aprovacao.limite_valor`). |
 | Confirmar o plano do Microsoft 365 e as licenças | ✖ removido | Não é mais necessário: sem Acesso Condicional (D38). |
-| Escolher a hospedagem e criar o repositório Git | ✅ | Vercel (D37); repositório `embrasca/financeiro`. Pendente: criar a branch `main` e protegê-la (revisão R4). |
-| Criar o projeto no Neon com bancos de teste e de produção | ✅ | `embrasca-financeiro`, branches `producao` e `testes` (D23). Os dois bancos ainda estão vazios: as migrations 0001–0008 entram pelo workflow *Deploy* (`testes` manual; `producao` após merge na `main`), que precisa do segredo `DATABASE_URL_MIGRATIONS` nos environments do GitHub. |
+| Escolher a hospedagem e criar o repositório Git | ✅ | Vercel (D37); repositório `embrasca/financeiro`. Branch `main` criada e padrão (08/12). |
+| Criar o projeto no Neon com bancos de teste e de produção | ✅ | `embrasca-financeiro`, branches `producao` e `testes` (D23). Os bancos recebem as migrations 0001–0008 no primeiro build da Vercel de cada projeto (precisa de `DATABASE_URL_MIGRATIONS` nas variáveis do projeto). |
 | Configurar subdomínio, DNS, Cloudflare e HTTPS | ✅ (Cloudflare substituído) | Vercel + CNAME `financeiro.embrasca.com.br`, HTTPS automático (feito pelo responsável). Cloudflare deixou de ser usado (D37). |
 | Ativar segundo fator e DNSSEC no Registro.br | ✖ removido | Decisão do responsável (08/12/2026); independe do sistema. |
 | Registrar o aplicativo no Entra ID (endereço de retorno, grupos, Sites.Selected) | ⬜ pendente (responsável) | Refazer no modelo simplificado: sem grupos e sem funções (`docs/ENTRA-ID.md` §1–3 e §5.2). |
@@ -67,7 +67,7 @@ GitHub Actions: CI (lint, typecheck, vitest, testes de banco, playwright, gitlea
 | Formulários | react-hook-form + zod + @hookform/resolvers |
 | UI | Tailwind 4, shadcn/ui (Radix) — só os componentes usados, lucide-react, sonner, recharts, date-fns |
 | Build | Vite explícito: `tanstackStart`, `viteReact`, `tailwindcss`, `tsConfigPaths`, `nitro` (preset Vercel) |
-| Deploy | Vercel (dois projetos: testes e produção), CLI da Vercel no GitHub Actions, `vercel.json` |
+| Deploy | Vercel (dois projetos: testes e produção) ligada ao GitHub, migrations no build (`vercel.json`) |
 | Banco | Neon PostgreSQL, `@neondatabase/serverless` (Pool WebSocket por requisição) |
 | Migrations | SQL puro em `db/migrations/NNNN_nome.sql` + runner próprio (`scripts/migrar.ts`, tabela `_migracoes` com checksum) usando `pg` (só dev/CI) |
 | Auth | `arctic` (provedor MicrosoftEntraId, PKCE) + `jose` (JWKS, iss/aud/exp/nbf/nonce) |
@@ -83,7 +83,7 @@ Fontes **Sora** e **Manrope** servidas do próprio domínio (`public/fonts`, lic
 ```
 .
 ├─ .github/
-│  ├─ workflows/ ci.yml · deploy.yml · backup.yml · restauracao.yml
+│  ├─ workflows/ ci.yml · backup.yml · restauracao.yml
 │  └─ dependabot.yml
 ├─ db/
 │  ├─ migrations/            0001_papeis_e_funcoes.sql, 0002_usuarios_sessoes_auditoria.sql, …
@@ -299,7 +299,7 @@ Histórico legível gerado pelo sistema, ex.: `Rec. NF 123 – Cliente X`, com l
 |---|---|
 | Registro do app no Entra ID (locatário único, redirect `/auth/callback`, segredo, declaração `email`, permissões `openid`/`profile`/`email`/`User.Read`; sem grupos nem funções) — `docs/ENTRA-ID.md` §1–3 | Para testar o login real (até lá, login de teste em dev) |
 | Biblioteca `Sistema Financeiro` no site FINANCEIRO, concessão `Sites.Selected` e o `GRAPH_SITE_ID` — `docs/ENTRA-ID.md` §5 | Para testar o SharePoint real |
-| Branch `main` no GitHub (padrão e protegida), environments `testes`/`producao` com `DATABASE_URL_MIGRATIONS`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | Para o primeiro deploy pelo fluxo com CI e aprovação |
+| Variáveis de cada projeto na Vercel (`docs/OPERACAO.md` › Segredos), inclusive `DATABASE_URL_MIGRATIONS`, e o repositório ligado ao projeto (*Settings › Git*) | Para o primeiro deploy |
 | Senhas dos papéis `app_runtime`/`app_backup` em cada branch do Neon (`docs/OPERACAO.md`) e primeiro administrador (`bun run criar-administrador`) | Antes do primeiro login real |
 | Plano de contas do escritório, layout de exportação, regime tributário e retenções | Fase 2/3 (até lá, plano e layout de exemplo) |
 | Valor-limite de aprovação e categorias definidos com o gestor | Fase 2 |

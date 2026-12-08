@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite dev",
     "build": "bun scripts/verificar-build.ts && vite build",
+    "build:vercel": "bun scripts/migrar-no-deploy.ts && bun run build",
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",

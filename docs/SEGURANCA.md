@@ -78,7 +78,7 @@
 | Cookie do fluxo OIDC assinado (HMAC) | `oidc.server.ts` | ✅ testado |
 | Migrations com checksum (alteração após aplicar é recusada) | `scripts/migrar.ts` | ✅ |
 | Anexos com SHA-256 e conteúdo conferido por magic bytes | `api/anexos`, `magic-bytes.ts` | ✅ testado |
-| Deploy de produção só da `main` após CI verde, com aprovação | `.github/workflows/deploy.yml` | ✅ |
+| Deploy só da `main` pela integração Git da Vercel; migrations aplicadas no build, que falha se algo der errado; *Deployment Checks* para esperar o CI | `vercel.json`, `scripts/migrar-no-deploy.ts` | ✅ (Deployment Checks a ativar na Vercel) |
 
 ### A09 — Falhas de registro e monitoramento
 | Controle | Onde | Status |
@@ -120,7 +120,7 @@ Escopo: acesso cadastrado no sistema (migração 0005, `usuarios.functions.ts`, 
 | R1 | A04/A09 | O administrador de acessos pode dar a si mesmo perfis financeiros (ex.: aprovador); ficava só na auditoria, sem aviso. | ✅ Corrigido: alerta crítico ao aprovador e à TI (0008, D41). |
 | R2 | A04 | Código de erro `EMB13` já usado pela 0005 (cadastro inválido); o estorno usaria o mesmo código com outro sentido. | ✅ Corrigido: estorno inválido = `EMB14`. |
 | R3 | A05 | O sistema usaria a biblioteca padrão do site FINANCEIRO, misturando arquivos com as pastas 01_…10_ da empresa. | ✅ Corrigido: biblioteca própria, sem recurso à padrão (D39). |
-| R4 | A05 | O repositório não tem a branch `main`; o deploy de produção só roda a partir dela, então hoje não há caminho de produção com CI e aprovação. | ⬜ Criar a `main` a partir da branch de trabalho, torná-la padrão e proteger (PR obrigatório + CI verde). |
+| R4 | A05 | O repositório não tinha a branch `main`. | ✅ `main` criada e padrão; deploy pela Vercel (D42). |
 | R5 | A07 | Primeiro login vincula o cadastro pela claim `email` (ou `preferred_username`). Num locatário único só administradores do Entra alteram esses atributos; convidados (B2B) trazem o e-mail da conta de origem. | ⚠️ Aceito: risco restrito a administradores do Entra; vínculo e e-mail ficam na auditoria, e *Desvincular* desfaz. Para convidados, cadastrar exatamente o e-mail com que entram. |
 | R6 | A07 | Sem segundo fator exigido pelo sistema. | ⚠️ Aceito pelo responsável (D38). |
 | R7 | A01 | Conferido: cadastro, alteração e desvinculação só por funções `SECURITY DEFINER` que exigem administrador; ninguém escreve direto em `usuarios`; administrador não se desativa; desativar encerra sessões. | ✅ Sem achado (testado). |

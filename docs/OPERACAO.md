@@ -7,8 +7,8 @@
 | Ambiente | Projeto na Vercel | Banco (Neon `embrasca-financeiro`, `cool-rice-49901715`) | Deploy |
 |---|---|---|---|
 | Local | `vite dev` | Postgres local **ou** branch `testes` | — |
-| Testes | `embrasca-financeiro-testes` (endereço `*.vercel.app` ou `financeiro-testes.embrasca.com.br`) | branch `testes` | GitHub Actions › Deploy › *Run workflow* |
-| Produção | `embrasca-financeiro` (`financeiro.embrasca.com.br`) | branch `producao` | automático após CI verde na `main`, com aprovação no environment `producao` |
+| Testes | `embrasca-financeiro-testes` (endereço `*.vercel.app` ou `financeiro-testes.embrasca.com.br`) | branch `testes` | automático pela Vercel a cada push na `main` |
+| Produção | `embrasca-financeiro` (`financeiro.embrasca.com.br`) | branch `producao` | automático pela Vercel a cada push na `main` |
 
 São **dois projetos separados na Vercel** (cada um com as suas variáveis e o seu domínio), para que um segredo de testes nunca abra a produção.
 
@@ -36,17 +36,19 @@ Nunca em arquivo versionado nem em variável `VITE_*`.
 
 `APP_ENV=production`, `AMBIENTE` (`testes` ou `producao`), `APP_URL`, `DATABASE_URL`, `SESSION_SECRET` (gere com `openssl rand -hex 32`), `CRON_SECRET` (idem), `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_REDIRECT_URI`, `GRAPH_SITE_ID`, `GRAPH_LIBRARY` (só se a biblioteca não se chamar `Sistema Financeiro`) e, na Fase 3, `ALERT_TEAMS_WEBHOOK_URL` e `ALERT_MAIL_FROM`.
 
-Nunca cadastre `DEV_LOGIN` nem `DATABASE_URL_MIGRATIONS` na Vercel.
+`DATABASE_URL_MIGRATIONS` (conexão do `app_owner` da branch do Neon daquele projeto, host **sem** `-pooler`) também vai na Vercel, só no ambiente **Production**: o build aplica as migrations pendentes antes de publicar e falha se ela faltar.
 
-**GitHub** (*Settings › Environments* `testes` e `producao`): `DATABASE_URL_MIGRATIONS`, `VERCEL_TOKEN` (criado em *Vercel › Account Settings › Tokens*, limitado ao time da Embrasca), `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` (do projeto daquele ambiente: *Project › Settings › General*). No environment `producao`, ative *Required reviewers*.
+Nunca cadastre `DEV_LOGIN` na Vercel.
+
+**GitHub**: nenhum segredo. O deploy é feito pela própria Vercel.
 
 ## Deploy
 
-1. Abra um PR para a `main`; o CI precisa passar (lint, tipos, testes, testes de banco, gitleaks, Semgrep).
-2. Após o merge, o workflow **Deploy** aplica as migrations na branch `producao`, gera o build com a CLI da Vercel e publica (com aprovação).
-3. Testes: Actions › Deploy › *Run workflow* (`testes`).
+Igual aos outros projetos da Embrasca: os dois projetos da Vercel (testes e produção) ficam **ligados ao repositório do GitHub** (*Project › Settings › Git*, branch de produção `main`).
 
-O deploy automático por Git da Vercel fica **desligado** (`vercel.json`), para nada ir ao ar sem migrations, CI e aprovação. Não conecte o repositório para deploy automático.
+1. Push na `main` → a Vercel gera o build de cada projeto: `bun run build:vercel` aplica as migrations pendentes no banco daquele projeto (`scripts/migrar-no-deploy.ts`) e depois gera o app.
+2. O CI do GitHub (lint, tipos, testes, testes de banco, gitleaks, Semgrep) roda em paralelo. Para a Vercel esperar o CI antes de publicar, ative em cada projeto *Settings › Deployment Checks* com os checks do CI.
+3. Se o build falhar (migration com erro, `DATABASE_URL_MIGRATIONS` ausente, `DEV_LOGIN` definido), nada é publicado e a versão anterior continua no ar.
 
 ## Proteções na Vercel
 
@@ -86,9 +88,8 @@ DATABASE_URL_MIGRATIONS=postgres://app_owner:...@<host>/financeiro?sslmode=requi
 | `CRON_SECRET` | alterar na Vercel → novo deploy | Nenhum |
 | `ENTRA_CLIENT_SECRET` | novo segredo no Entra → alterar na Vercel → novo deploy → apagar o antigo no Entra | Nenhum |
 | Senha `app_runtime` | `ALTER ROLE` → alterar `DATABASE_URL` na Vercel → novo deploy | Indisponibilidade de segundos |
-| `VERCEL_TOKEN` | recriar na Vercel → GitHub | Nenhum |
 
-Variáveis alteradas na Vercel só valem a partir do **próximo deploy** (Actions › Deploy, ou *Redeploy* no painel).
+Variáveis alteradas na Vercel só valem a partir do **próximo deploy** (novo push na `main` ou *Redeploy* no painel).
 
 Renovar o segredo do Entra antes do vencimento (anote a data aqui): **____/____/______**.
 
