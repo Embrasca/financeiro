@@ -253,8 +253,9 @@ function Navegacao({ aoNavegar }: { aoNavegar?: () => void }) {
 function Marca() {
   return (
     <Link to="/" className="flex items-center gap-2.5">
-      <div className="size-9 rounded-lg bg-sidebar-primary text-sidebar-primary-foreground grid place-items-center overflow-hidden">
-        <img src={logoUrl} alt="" className="size-7" />
+      {/* Fundo branco: o verde da marca não some sobre o menu verde-escuro. */}
+      <div className="size-10 shrink-0 rounded-xl bg-white grid place-items-center shadow-sm ring-1 ring-black/5">
+        <img src={logoUrl} alt="Embrasca" className="size-8" />
       </div>
       <div>
         <div className="font-display font-semibold tracking-tight">Embrasca Financeiro</div>

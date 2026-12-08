@@ -31,8 +31,8 @@ function Entrar() {
     <div className="min-h-screen grid place-items-center px-4">
       <div className="w-full max-w-md space-y-6">
         <div className="flex items-center gap-3 justify-center">
-          <div className="size-11 rounded-xl bg-sidebar text-sidebar-primary grid place-items-center">
-            <img src={logoUrl} alt="" className="size-8" />
+          <div className="size-14 shrink-0 rounded-2xl bg-white grid place-items-center shadow-sm ring-1 ring-black/5">
+            <img src={logoUrl} alt="Embrasca" className="size-11" />
           </div>
           <div>
             <div className="font-display text-xl font-semibold tracking-tight">
@@ -79,9 +79,12 @@ function Entrar() {
             </p>
           )}
 
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <ShieldCheck className="size-4 text-success" /> Sem senha própria: entra quem tem conta
-            Microsoft 365 da Embrasca <strong>e</strong> foi cadastrado no sistema.
+          <div className="flex items-start gap-2 text-xs text-muted-foreground">
+            <ShieldCheck className="size-4 shrink-0 text-success mt-px" />
+            <p>
+              Sem senha própria: entra quem tem conta Microsoft 365 da Embrasca <strong>e</strong>{" "}
+              foi cadastrado no sistema.
+            </p>
           </div>
         </div>
 

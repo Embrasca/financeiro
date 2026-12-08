@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="8.75 14 543 543" role="img" aria-label="Embrasca">
+  <defs>
+    <clipPath id="embrasca-circulo"><circle cx="280.25" cy="285.5" r="271.5"/></clipPath>
+    <clipPath id="embrasca-topo"><rect x="0" y="0" width="561" height="264"/></clipPath>
+  </defs>
+  <g fill="#80BC02">
+    <path clip-path="url(#embrasca-topo)" fill-rule="evenodd" d="M8.75 285.5a271.5 271.5 0 1 0 543 0a271.5 271.5 0 1 0 -543 0Z M66.05 285.5a214.2 214.2 0 1 0 428.4 0a214.2 214.2 0 1 0 -428.4 0Z"/>
+    <g clip-path="url(#embrasca-circulo)">
+      <rect x="0" y="325" width="561" height="65"/>
+      <rect x="0" y="450" width="561" height="120"/>
+    </g>
+    <path d="M280 127H348V196A68 68 0 0 1 280 264H212V195A68 68 0 0 1 280 127Z"/>
+  </g>
+</svg>

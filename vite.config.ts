@@ -59,6 +59,8 @@ export default defineConfig(({ command, mode }) => {
           "/assets/**": { headers: IMUTAVEL },
           "/fonts/**": { headers: IMUTAVEL },
           "/favicon.ico": { headers: CABECALHOS_ESTATICOS },
+          "/favicon.svg": { headers: CABECALHOS_ESTATICOS },
+          "/apple-touch-icon.png": { headers: CABECALHOS_ESTATICOS },
           "/robots.txt": { headers: CABECALHOS_ESTATICOS },
         },
         vercel: {
