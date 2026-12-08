@@ -14,15 +14,15 @@ Legenda de status: ⬜ a fazer · 🟨 em andamento · ✅ pronto · ⏸️ adia
 | Pedir ao contador o plano de contas, o layout de importação, o regime tributário e as retenções | ⬜ pendente (responsável) | Até chegar, o sistema funciona com plano e layout de exemplo; retenções IRRF/ISS/INSS/PIS/COFINS/CSLL já cadastradas sem conta. |
 | Definir perfis, valor-limite de aprovação e categorias com o gestor | 🟨 perfis ✅; limite e categorias pendentes (responsável) | Perfis: Financeiro, Aprovador, Contador, TI + Administrador de acessos (D36). Limite provisório R$ 10.000,00 (`aprovacao.limite_valor`). |
 | Confirmar o plano do Microsoft 365 e as licenças | ✖ removido | Não é mais necessário: sem Acesso Condicional (D38). |
-| Escolher a hospedagem e criar o repositório Git | ✅ | Vercel (D37); repositório `embrasca/financeiro`. Branch `main` criada e padrão (08/12). |
-| Criar o projeto no Neon com bancos de teste e de produção | ✅ | `embrasca-financeiro`, branches `producao` e `testes` (D23). Migrations 0001–0008 aplicadas na branch `producao` em 08/12/2026 e conferidas (estrutura idêntica à dos testes). |
-| Configurar subdomínio, DNS, Cloudflare e HTTPS | ✅ (Cloudflare substituído) | Vercel + CNAME `financeiro.embrasca.com.br`, HTTPS automático (feito pelo responsável). Cloudflare deixou de ser usado (D37). |
+| Escolher a hospedagem e criar o repositório Git | ✅ | Vercel ligada ao GitHub (D42); repositório `embrasca/financeiro`, branch `main` padrão. |
+| Criar o projeto no Neon com bancos de teste e de produção | ✅ | `embrasca-financeiro`, branches `producao` e `testes` (D23). Migrations 0001–0008 na `producao`, usuário da aplicação e primeiro administrador criados (08/12/2026). |
+| Configurar subdomínio, DNS, Cloudflare e HTTPS | ✅ (Cloudflare substituído) | `financeiro.embrasca.com.br` no ar pela Vercel, com HTTPS (08/12/2026). |
 | Ativar segundo fator e DNSSEC no Registro.br | ✖ removido | Decisão do responsável (08/12/2026); independe do sistema. |
-| Registrar o aplicativo no Entra ID (endereço de retorno, grupos, Sites.Selected) | ⬜ pendente (responsável) | Refazer no modelo simplificado: sem grupos e sem funções (`docs/ENTRA-ID.md` §1–3 e §5.2). |
+| Registrar o aplicativo no Entra ID (endereço de retorno, grupos, Sites.Selected) | ✅ | Registrado em 08/12/2026 no modelo simplificado (sem grupos): retorno `/auth/callback`, `email` no token, `Sites.Selected` com consentimento. Primeiro login em produção em 08/12/2026. |
 | Ativar o segundo fator obrigatório e criar a conta de emergência | ✖ removido | Decisão do responsável (D38). |
 | Criar o site Financeiro no SharePoint (biblioteca, colunas, permissões) | 🟨 site ✅; biblioteca pendente (responsável) | Site FINANCEIRO existe. Criar a biblioteca `Sistema Financeiro`, colunas e permissões (`docs/ENTRA-ID.md` §5.1; D39). |
 | Criar o modelo de dados (débito = crédito, períodos, sem exclusão, RLS) | ✅ | Migrations 0001–0008; balanceamento, estorno e imutabilidade na 0007 (D40). 47 testes de banco. |
-| Implementar o login com MSAL, a sessão e os perfis por grupo | ✅ (modelo atualizado) | OIDC + PKCE no servidor (`arctic` + `jose`, equivalente ao MSAL para aplicação web com servidor); perfis pelo cadastro no sistema, não por grupo (D36). |
+| Implementar o login com MSAL, a sessão e os perfis por grupo | ✅ | OIDC + PKCE no servidor; perfis pelo cadastro no sistema (D36). Funcionando em produção desde 08/12/2026. |
 | Implementar a trilha de auditoria | ✅ | Triggers de auditoria imutável + telas *Acessos* e *Auditoria* + alerta de perfis (D41). |
 | Fazer a revisão de código da semana (OWASP Top 10) | ✅ | `docs/SEGURANCA.md` › Revisões de código semanais › 08/12/2026. |
 
