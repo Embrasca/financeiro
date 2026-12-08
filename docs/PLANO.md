@@ -17,7 +17,7 @@ Legenda de status: ⬜ a fazer · 🟨 em andamento · ✅ pronto · ⏸️ adia
 | Escolher a hospedagem e criar o repositório Git | ✅ | Vercel (D37); repositório `embrasca/financeiro`. Pendente: criar a branch `main` e protegê-la (revisão R4). |
 | Criar o projeto no Neon com bancos de teste e de produção | ✅ | `embrasca-financeiro`, branches `producao` e `testes` (D23). Os dois bancos ainda estão vazios: as migrations 0001–0008 entram pelo workflow *Deploy* (`testes` manual; `producao` após merge na `main`), que precisa do segredo `DATABASE_URL_MIGRATIONS` nos environments do GitHub. |
 | Configurar subdomínio, DNS, Cloudflare e HTTPS | ✅ (Cloudflare substituído) | Vercel + CNAME `financeiro.embrasca.com.br`, HTTPS automático (feito pelo responsável). Cloudflare deixou de ser usado (D37). |
-| Ativar segundo fator e DNSSEC no Registro.br | ⬜ pendente (responsável) | Proteção da conta do domínio; independe do sistema. |
+| Ativar segundo fator e DNSSEC no Registro.br | ✖ removido | Decisão do responsável (08/12/2026); independe do sistema. |
 | Registrar o aplicativo no Entra ID (endereço de retorno, grupos, Sites.Selected) | ⬜ pendente (responsável) | Refazer no modelo simplificado: sem grupos e sem funções (`docs/ENTRA-ID.md` §1–3 e §5.2). |
 | Ativar o segundo fator obrigatório e criar a conta de emergência | ✖ removido | Decisão do responsável (D38). |
 | Criar o site Financeiro no SharePoint (biblioteca, colunas, permissões) | 🟨 site ✅; biblioteca pendente (responsável) | Site FINANCEIRO existe. Criar a biblioteca `Sistema Financeiro`, colunas e permissões (`docs/ENTRA-ID.md` §5.1; D39). |
@@ -303,6 +303,5 @@ Histórico legível gerado pelo sistema, ex.: `Rec. NF 123 – Cliente X`, com l
 | Senhas dos papéis `app_runtime`/`app_backup` em cada branch do Neon (`docs/OPERACAO.md`) e primeiro administrador (`bun run criar-administrador`) | Antes do primeiro login real |
 | Plano de contas do escritório, layout de exportação, regime tributário e retenções | Fase 2/3 (até lá, plano e layout de exemplo) |
 | Valor-limite de aprovação e categorias definidos com o gestor | Fase 2 |
-| 2FA e DNSSEC no Registro.br | Recomendado, sem prazo do sistema |
 | Webhook do Teams e caixa de envio para alertas | Fase 3 |
 | Chave pública `age` para o backup (a privada fica com você, fora do repositório) | Fase 3 |
