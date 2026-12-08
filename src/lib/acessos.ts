@@ -16,11 +16,6 @@ export function explicarMotivo(motivo: string | null): { texto: string; acao?: s
       texto: "O login demorou mais de 10 minutos ou foi aberto em outra aba/navegador.",
       acao: "Peça para tentar de novo, numa única aba.",
     };
-  if (motivo === "sem_mfa")
-    return {
-      texto: "Entrou sem o segundo fator (Authenticator).",
-      acao: "Confira a política de Acesso Condicional.",
-    };
   if (motivo === "nao_cadastrado")
     return {
       texto: "Conta Microsoft da Embrasca válida, mas a pessoa não está cadastrada no sistema.",

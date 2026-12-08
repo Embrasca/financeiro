@@ -48,8 +48,8 @@ function Entrar() {
           <div>
             <h1 className="text-2xl font-display font-semibold tracking-tight">Entrar</h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Use sua conta Microsoft 365 da Embrasca. O segundo fator de autenticação é
-              obrigatório.
+              Use sua conta Microsoft 365 da Embrasca. O acesso é liberado pelo administrador do
+              sistema.
             </p>
           </div>
 

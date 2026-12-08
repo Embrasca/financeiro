@@ -1,6 +1,9 @@
 /**
- * Documentos no SharePoint (site "Financeiro", biblioteca padrão).
- * Estrutura (raiz da biblioteca):
+ * Documentos no SharePoint: site "FINANCEIRO", biblioteca própria do sistema
+ * ("Sistema Financeiro", ou o nome em GRAPH_LIBRARY — DECISOES D39). A biblioteca
+ * padrão do site (Documentos Compartilhados, com as pastas 01_…10_ da empresa)
+ * nunca é usada.
+ * Estrutura (raiz da biblioteca do sistema):
  *   AAAA/MM - Mês/{Contas a Pagar, Contas a Receber, Extratos Bancários,
  *                  Impostos e Guias, Folha e Encargos, Fechamento}
  *   _Entrada   (caixa de entrada alimentada pelo Power Automate)
@@ -9,6 +12,8 @@
  */
 import type { Consulta } from "@/integrations/db/banco.server";
 import { pastaDoMes, partesCompetencia } from "@/lib/dominio/competencia";
+import { ambiente } from "@/lib/server/env.server";
+import { type Biblioteca, escolherBiblioteca } from "./biblioteca";
 import { ErroGraph, graph, graphJson, idDoSite } from "./graph.server";
 
 export const TIPOS_PASTA = {
@@ -39,13 +44,24 @@ export type Metadados = Partial<Record<(typeof COLUNAS_METADADOS)[number], strin
 const LIMITE_SIMPLES = 4 * 1024 * 1024; // até 4 MB: PUT .../content
 const PEDACO = 10 * 320 * 1024; // upload session: múltiplos de 320 KiB
 
-let driveCache: { site: string; drive: string } | undefined;
+export const BIBLIOTECA_PADRAO = "Sistema Financeiro";
+export const nomeDaBiblioteca = () => ambiente().GRAPH_LIBRARY ?? BIBLIOTECA_PADRAO;
+
+let driveCache: { chave: string; drive: string } | undefined;
 async function idDaBiblioteca(): Promise<string> {
   const site = idDoSite();
-  if (driveCache?.site === site) return driveCache.drive;
-  const d = await graphJson<{ id: string }>(`/sites/${encodeURIComponent(site)}/drive?$select=id`);
-  driveCache = { site, drive: d.id };
-  return d.id;
+  const nome = nomeDaBiblioteca();
+  const chave = `${site}|${nome}`;
+  if (driveCache?.chave === chave) return driveCache.drive;
+  const r = await graphJson<{ value: Biblioteca[] }>(
+    `/sites/${encodeURIComponent(site)}/drives?$select=id,name,webUrl`,
+  );
+  const b = escolherBiblioteca(r.value, nome);
+  if (!b) {
+    throw new ErroGraph(404, "biblioteca_nao_encontrada");
+  }
+  driveCache = { chave, drive: b.id };
+  return b.id;
 }
 
 const codificar = (caminho: string) => caminho.split("/").map(encodeURIComponent).join("/");

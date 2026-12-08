@@ -34,7 +34,7 @@ Nunca em arquivo versionado nem em variável `VITE_*`.
 
 **Vercel** (em cada projeto: *Settings › Environment Variables*, ambiente **Production**, marcando **Sensitive** nos segredos):
 
-`APP_ENV=production`, `AMBIENTE` (`testes` ou `producao`), `APP_URL`, `DATABASE_URL`, `SESSION_SECRET` (gere com `openssl rand -hex 32`), `CRON_SECRET` (idem), `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_REDIRECT_URI`, `GRAPH_SITE_ID` e, na Fase 3, `ALERT_TEAMS_WEBHOOK_URL` e `ALERT_MAIL_FROM`.
+`APP_ENV=production`, `AMBIENTE` (`testes` ou `producao`), `APP_URL`, `DATABASE_URL`, `SESSION_SECRET` (gere com `openssl rand -hex 32`), `CRON_SECRET` (idem), `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_REDIRECT_URI`, `GRAPH_SITE_ID`, `GRAPH_LIBRARY` (só se a biblioteca não se chamar `Sistema Financeiro`) e, na Fase 3, `ALERT_TEAMS_WEBHOOK_URL` e `ALERT_MAIL_FROM`.
 
 Nunca cadastre `DEV_LOGIN` nem `DATABASE_URL_MIGRATIONS` na Vercel.
 

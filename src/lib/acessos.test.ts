@@ -7,7 +7,6 @@ describe("explicação dos motivos de falha de login", () => {
       "provedor:access_denied",
       "provedor:interaction_required",
       "state_invalido",
-      "sem_mfa",
       "nao_cadastrado",
       "outra_conta",
       "inativo",

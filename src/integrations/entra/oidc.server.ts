@@ -126,10 +126,8 @@ export async function verificarIdToken(
   if (payload.nonce !== o.nonce) throw new FalhaLogin("nonce_divergente");
   if (payload.tid !== o.tenant) throw new FalhaLogin("tenant_divergente");
 
-  // Segundo fator: exigido por Acesso Condicional (DECISOES D06). Se o token
-  // informar os métodos (amr) e não houver MFA, recusa.
-  const amr = payload.amr;
-  if (Array.isArray(amr) && !amr.includes("mfa")) throw new FalhaLogin("sem_mfa");
+  // Sem exigência de segundo fator pelo sistema (DECISOES D38): a Microsoft
+  // autentica a conta; quem entra é decidido pelo cadastro no sistema.
 
   // E-mail usado só para achar o cadastro no PRIMEIRO login; depois vale o oid.
   // Locatário único + tid conferido: só contas do diretório da Embrasca chegam aqui.

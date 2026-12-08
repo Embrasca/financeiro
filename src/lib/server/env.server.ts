@@ -17,6 +17,7 @@ const esquema = z.object({
   ENTRA_CLIENT_SECRET: opcional,
   ENTRA_REDIRECT_URI: opcional,
   GRAPH_SITE_ID: opcional,
+  GRAPH_LIBRARY: opcional,
   SESSION_SECRET: opcional,
   /** A Vercel envia em `Authorization: Bearer` nas chamadas do Vercel Cron. */
   CRON_SECRET: opcional,

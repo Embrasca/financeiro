@@ -167,7 +167,6 @@ const NAV: ItemNav[] = [
     rotulo: "Auditoria",
     icone: ScrollText,
     acao: "auditoria.ver",
-    emBreve: "Fase 3",
   },
   { tipo: "secao", rotulo: "Administração" },
   { to: "/admin/integracoes", rotulo: "Integrações", icone: HardDrive, acao: "admin.ver" },

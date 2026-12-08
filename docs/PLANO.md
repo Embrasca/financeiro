@@ -1,11 +1,30 @@
 # Sistema Financeiro Embrasca — Plano de implementação
 
-> Situação: plano aprovado em 02/12/2026 · **Fase 1 concluída em 02/12/2026** (aguardando testes manuais) · Fase 2 a seguir.
-> Prazo final: **17/12/2026**. Hoje: 02/12/2026.
+> Situação: plano aprovado em 02/12/2026 · Fase 1 concluída · **etapa "Definições, infraestrutura e fundação" revisada em 08/12/2026** (ver §0) · Fase 2 em andamento (lançamentos e partidas prontos).
+> Prazo final: **17/12/2026**. Atualizado em: 08/12/2026.
 
 Legenda de status: ⬜ a fazer · 🟨 em andamento · ✅ pronto · ⏸️ adiado (com aviso)
 
 ---
+
+## 0. Definições, infraestrutura e fundação — lista de verificação (08/12/2026)
+
+| Item | Status | Observação |
+|---|---|---|
+| Pedir ao contador o plano de contas, o layout de importação, o regime tributário e as retenções | ⬜ pendente (responsável) | Até chegar, o sistema funciona com plano e layout de exemplo; retenções IRRF/ISS/INSS/PIS/COFINS/CSLL já cadastradas sem conta. |
+| Definir perfis, valor-limite de aprovação e categorias com o gestor | 🟨 perfis ✅; limite e categorias pendentes (responsável) | Perfis: Financeiro, Aprovador, Contador, TI + Administrador de acessos (D36). Limite provisório R$ 10.000,00 (`aprovacao.limite_valor`). |
+| Confirmar o plano do Microsoft 365 e as licenças | ✖ removido | Não é mais necessário: sem Acesso Condicional (D38). |
+| Escolher a hospedagem e criar o repositório Git | ✅ | Vercel (D37); repositório `embrasca/financeiro`. Pendente: criar a branch `main` e protegê-la (revisão R4). |
+| Criar o projeto no Neon com bancos de teste e de produção | ✅ | `embrasca-financeiro`, branches `producao` e `testes` (D23). Migrations 0001–0008 aplicadas na `testes` em 08/12; `producao` recebe pelo deploy. |
+| Configurar subdomínio, DNS, Cloudflare e HTTPS | ✅ (Cloudflare substituído) | Vercel + CNAME `financeiro.embrasca.com.br`, HTTPS automático (feito pelo responsável). Cloudflare deixou de ser usado (D37). |
+| Ativar segundo fator e DNSSEC no Registro.br | ⬜ pendente (responsável) | Proteção da conta do domínio; independe do sistema. |
+| Registrar o aplicativo no Entra ID (endereço de retorno, grupos, Sites.Selected) | ⬜ pendente (responsável) | Refazer no modelo simplificado: sem grupos e sem funções (`docs/ENTRA-ID.md` §1–3 e §5.2). |
+| Ativar o segundo fator obrigatório e criar a conta de emergência | ✖ removido | Decisão do responsável (D38). |
+| Criar o site Financeiro no SharePoint (biblioteca, colunas, permissões) | 🟨 site ✅; biblioteca pendente (responsável) | Site FINANCEIRO existe. Criar a biblioteca `Sistema Financeiro`, colunas e permissões (`docs/ENTRA-ID.md` §5.1; D39). |
+| Criar o modelo de dados (débito = crédito, períodos, sem exclusão, RLS) | ✅ | Migrations 0001–0008; balanceamento, estorno e imutabilidade na 0007 (D40). 47 testes de banco. |
+| Implementar o login com MSAL, a sessão e os perfis por grupo | ✅ (modelo atualizado) | OIDC + PKCE no servidor (`arctic` + `jose`, equivalente ao MSAL para aplicação web com servidor); perfis pelo cadastro no sistema, não por grupo (D36). |
+| Implementar a trilha de auditoria | ✅ | Triggers de auditoria imutável + telas *Acessos* e *Auditoria* + alerta de perfis (D41). |
+| Fazer a revisão de código da semana (OWASP Top 10) | ✅ | `docs/SEGURANCA.md` › Revisões de código semanais › 08/12/2026. |
 
 ## 1. Arquitetura
 
@@ -250,7 +269,7 @@ Histórico legível gerado pelo sistema, ex.: `Rec. NF 123 – Cliente X`, com l
 10. ✅ Docs iniciais: README, ENTRA-ID, OPERACAO, SEGURANCA (checklist OWASP), DECISOES.
 
 ### Fase 2 — operação financeira (até **11/12**)
-1. ⬜ Migrations: `titulos`, `titulo_retencoes`, `parcelas`, `aprovacoes`, `baixas`, `transferencias`, `lancamentos`, `partidas`, `extratos`, `extrato_linhas`, `conciliacoes`, `caixa_entrada`, com triggers (balanceamento deferido, conta analítica, período fechado, de-para obrigatório, aprovação antes da baixa, comprovante obrigatório).
+1. 🟨 Migrations: ✅ `lancamentos` e `partidas` (0007, débito = crédito deferido, estorno); ⬜ `titulos`, `titulo_retencoes`, `parcelas`, `aprovacoes`, `baixas`, `transferencias`, `extratos`, `extrato_linhas`, `conciliacoes`, `caixa_entrada`, com triggers (balanceamento deferido, conta analítica, período fechado, de-para obrigatório, aprovação antes da baixa, comprovante obrigatório).
 2. ⬜ Telas de cadastros (com importação CSV do plano de contas e validação de CPF/CNPJ).
 3. ⬜ Contas a pagar/receber: criar, editar enquanto aberto, parcelar, cancelar com motivo, anexar, "pendente de documento".
 4. ⬜ Aprovação: regras (limite, parceiro novo, dados bancários recentes), tela do aprovador, segregação de funções.
@@ -278,10 +297,12 @@ Histórico legível gerado pelo sistema, ex.: `Rec. NF 123 – Cliente X`, com l
 
 | Item | Quando é necessário |
 |---|---|
-| Registro do app no Entra ID (client id/secret, redirect URI, grupos, claim `groups` "atribuídos ao aplicativo", política de Acesso Condicional exigindo MFA) — passo a passo em `docs/ENTRA-ID.md` | Fase 1, para testar login real (até lá, login de teste em dev) |
-| Concessão `Sites.Selected` no site "Financeiro" (comando PowerShell/Graph que vou documentar) e o `GRAPH_SITE_ID` | Fase 1, para testar SharePoint real |
-| Projetos na Vercel (testes e produção), domínio `financeiro.embrasca.com.br` (CNAME) e token para o deploy no GitHub | Fim da fase 1 |
-| ~~Projeto Neon~~ ✅ criado: `embrasca-financeiro` (`cool-rice-49901715`), branches `producao` e `testes` | — |
-| Plano de contas do escritório e layout de exportação real | Fase 2/3 (até lá, plano e layout de exemplo) |
+| Registro do app no Entra ID (locatário único, redirect `/auth/callback`, segredo, declaração `email`, permissões `openid`/`profile`/`email`/`User.Read`; sem grupos nem funções) — `docs/ENTRA-ID.md` §1–3 | Para testar o login real (até lá, login de teste em dev) |
+| Biblioteca `Sistema Financeiro` no site FINANCEIRO, concessão `Sites.Selected` e o `GRAPH_SITE_ID` — `docs/ENTRA-ID.md` §5 | Para testar o SharePoint real |
+| Branch `main` no GitHub (padrão e protegida), environments `testes`/`producao` com `DATABASE_URL_MIGRATIONS`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | Para o primeiro deploy pelo fluxo com CI e aprovação |
+| Senhas dos papéis `app_runtime`/`app_backup` em cada branch do Neon (`docs/OPERACAO.md`) e primeiro administrador (`bun run criar-administrador`) | Antes do primeiro login real |
+| Plano de contas do escritório, layout de exportação, regime tributário e retenções | Fase 2/3 (até lá, plano e layout de exemplo) |
+| Valor-limite de aprovação e categorias definidos com o gestor | Fase 2 |
+| 2FA e DNSSEC no Registro.br | Recomendado, sem prazo do sistema |
 | Webhook do Teams e caixa de envio para alertas | Fase 3 |
 | Chave pública `age` para o backup (a privada fica com você, fora do repositório) | Fase 3 |

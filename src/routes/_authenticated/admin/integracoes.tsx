@@ -165,7 +165,7 @@ function Integracoes() {
                   valor={d.entra.configurado ? "Configurado" : "Faltam variáveis"}
                   ok={d.entra.configurado}
                 />
-                <Info rotulo="Perfis" valor="Funções de aplicativo (por pessoa)" />
+                <Info rotulo="Perfis" valor="Cadastro no sistema (Usuários e perfis)" />
               </CardContent>
             </Card>
             <Card className="rounded-2xl shadow-soft">
@@ -183,6 +183,7 @@ function Integracoes() {
                   }
                   ok={d.sharepoint.configurado}
                 />
+                <Info rotulo="Biblioteca" valor={d.sharepoint.biblioteca} />
                 <Info rotulo="Pastas em cache" valor={String(d.pastas)} />
                 <Info rotulo="Anexos registrados" valor={String(d.anexos)} />
                 <Info

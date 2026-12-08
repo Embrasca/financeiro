@@ -15,6 +15,7 @@ import { Route as SemAcessoRouteImport } from './routes/sem-acesso'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedAcessoNegadoRouteImport } from './routes/_authenticated/acesso-negado'
 import { Route as AuthenticatedAlertasRouteImport } from './routes/_authenticated/alertas'
+import { Route as AuthenticatedAuditoriaRouteImport } from './routes/_authenticated/auditoria'
 import { Route as ApiSaudeRouteImport } from './routes/api/saude'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as AuthDevRouteImport } from './routes/auth/dev'
@@ -55,6 +56,11 @@ const AuthenticatedAcessoNegadoRoute =
 const AuthenticatedAlertasRoute = AuthenticatedAlertasRouteImport.update({
   id: '/alertas',
   path: '/alertas',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAuditoriaRoute = AuthenticatedAuditoriaRouteImport.update({
+  id: '/auditoria',
+  path: '/auditoria',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const ApiSaudeRoute = ApiSaudeRouteImport.update({
@@ -122,6 +128,7 @@ export interface FileRoutesByFullPath {
   '/sem-acesso': typeof SemAcessoRoute
   '/acesso-negado': typeof AuthenticatedAcessoNegadoRoute
   '/alertas': typeof AuthenticatedAlertasRoute
+  '/auditoria': typeof AuthenticatedAuditoriaRoute
   '/api/saude': typeof ApiSaudeRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/dev': typeof AuthDevRoute
@@ -139,6 +146,7 @@ export interface FileRoutesByTo {
   '/sem-acesso': typeof SemAcessoRoute
   '/acesso-negado': typeof AuthenticatedAcessoNegadoRoute
   '/alertas': typeof AuthenticatedAlertasRoute
+  '/auditoria': typeof AuthenticatedAuditoriaRoute
   '/api/saude': typeof ApiSaudeRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/dev': typeof AuthDevRoute
@@ -159,6 +167,7 @@ export interface FileRoutesById {
   '/sem-acesso': typeof SemAcessoRoute
   '/_authenticated/acesso-negado': typeof AuthenticatedAcessoNegadoRoute
   '/_authenticated/alertas': typeof AuthenticatedAlertasRoute
+  '/_authenticated/auditoria': typeof AuthenticatedAuditoriaRoute
   '/api/saude': typeof ApiSaudeRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/dev': typeof AuthDevRoute
@@ -180,6 +189,7 @@ export interface FileRouteTypes {
     | '/sem-acesso'
     | '/acesso-negado'
     | '/alertas'
+    | '/auditoria'
     | '/api/saude'
     | '/auth/callback'
     | '/auth/dev'
@@ -197,6 +207,7 @@ export interface FileRouteTypes {
     | '/sem-acesso'
     | '/acesso-negado'
     | '/alertas'
+    | '/auditoria'
     | '/api/saude'
     | '/auth/callback'
     | '/auth/dev'
@@ -216,6 +227,7 @@ export interface FileRouteTypes {
     | '/sem-acesso'
     | '/_authenticated/acesso-negado'
     | '/_authenticated/alertas'
+    | '/_authenticated/auditoria'
     | '/api/saude'
     | '/auth/callback'
     | '/auth/dev'
@@ -286,6 +298,13 @@ declare module '@tanstack/react-router' {
       path: '/alertas'
       fullPath: '/alertas'
       preLoaderRoute: typeof AuthenticatedAlertasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/auditoria': {
+      id: '/_authenticated/auditoria'
+      path: '/auditoria'
+      fullPath: '/auditoria'
+      preLoaderRoute: typeof AuthenticatedAuditoriaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/api/saude': {
@@ -371,6 +390,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAcessoNegadoRoute: typeof AuthenticatedAcessoNegadoRoute
   AuthenticatedAlertasRoute: typeof AuthenticatedAlertasRoute
+  AuthenticatedAuditoriaRoute: typeof AuthenticatedAuditoriaRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAdminAcessosRoute: typeof AuthenticatedAdminAcessosRoute
   AuthenticatedAdminIntegracoesRoute: typeof AuthenticatedAdminIntegracoesRoute
@@ -380,6 +400,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAcessoNegadoRoute: AuthenticatedAcessoNegadoRoute,
   AuthenticatedAlertasRoute: AuthenticatedAlertasRoute,
+  AuthenticatedAuditoriaRoute: AuthenticatedAuditoriaRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAdminAcessosRoute: AuthenticatedAdminAcessosRoute,
   AuthenticatedAdminIntegracoesRoute: AuthenticatedAdminIntegracoesRoute,

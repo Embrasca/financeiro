@@ -79,15 +79,12 @@ describe("verificação do ID token do Entra ID", () => {
     ["expirado", () => token({}, { exp: "-5m" }), "token_invalido"],
     ["nonce divergente", () => token({ nonce: "x" }), "nonce_divergente"],
     ["tid divergente", () => token({ tid: "outro" }), "tenant_divergente"],
-    ["amr sem mfa", () => token({ amr: ["pwd"] }), "sem_mfa"],
   ])("recusa: %s", async (_nome, gerar, esperado) => {
     const recebido = await motivo(verificarIdToken(await gerar(), opcoes));
     expect(recebido.startsWith(esperado), recebido).toBe(true);
   });
-  it("aceita amr com mfa", async () => {
-    await expect(
-      verificarIdToken(await token({ amr: ["pwd", "mfa"] }), opcoes),
-    ).resolves.toBeTruthy();
+  it("aceita login sem segundo fator (D38)", async () => {
+    await expect(verificarIdToken(await token({ amr: ["pwd"] }), opcoes)).resolves.toBeTruthy();
   });
 });
 

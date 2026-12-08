@@ -29,6 +29,8 @@ const MENSAGENS_BANCO: Record<string, string> = {
   EMB10: "Comprovante obrigatório.",
   EMB11: "Este pagamento exige aprovação.",
   EMB12: "Seu perfil não permite esta ação.",
+  EMB13: "Dados de cadastro inválidos.",
+  EMB14: "Estorno inválido.",
   "42501": "Você não tem permissão para esta ação.",
   "23505": "Já existe um registro com esses dados.",
   "23514": "Dados inválidos: verifique os campos informados.",

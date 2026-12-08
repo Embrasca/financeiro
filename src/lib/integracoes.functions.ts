@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   criarColunasMetadados,
   criarEstruturaDoMes,
+  nomeDaBiblioteca,
   testarAcesso,
 } from "@/integrations/graph/sharepoint.server";
 import { ErroGraph } from "@/integrations/graph/graph.server";
@@ -50,7 +51,7 @@ export const statusIntegracoes = createServerFn({ method: "GET" })
           a.ENTRA_REDIRECT_URI
         ),
       },
-      sharepoint: { configurado: !!a.GRAPH_SITE_ID },
+      sharepoint: { configurado: !!a.GRAPH_SITE_ID, biblioteca: nomeDaBiblioteca() },
       alertas: { teams: !!a.ALERT_TEAMS_WEBHOOK_URL, email: !!a.ALERT_MAIL_FROM },
       ...contagens,
     };
