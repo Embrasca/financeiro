@@ -178,9 +178,7 @@ function Integracoes() {
               <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
                 <Info
                   rotulo="Site"
-                  valor={
-                    d.sharepoint.configurado ? "GRAPH_SITE_ID definido" : "Falta GRAPH_SITE_ID"
-                  }
+                  valor={d.sharepoint.configurado ? "FINANCEIRO" : "Não configurado"}
                   ok={d.sharepoint.configurado}
                 />
                 <Info rotulo="Biblioteca" valor={d.sharepoint.biblioteca} />

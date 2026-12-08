@@ -4,7 +4,7 @@
  * permissão Sites.Selected concedida apenas ao site "Financeiro".
  * O token fica em cache na memória do isolate até 5 min antes de expirar.
  */
-import { exigir } from "@/lib/server/env.server";
+import { ambiente, exigir } from "@/lib/server/env.server";
 
 const GRAPH = "https://graph.microsoft.com/v1.0";
 
@@ -63,6 +63,13 @@ export async function graphJson<T>(caminho: string, init: RequestInit = {}): Pro
   return (await (await graph(caminho, init)).json()) as T;
 }
 
+/**
+ * Site FINANCEIRO (https://embrascabr.sharepoint.com/sites/FINANCEIRO).
+ * Identificador público do site (não é segredo); GRAPH_SITE_ID substitui se definido.
+ */
+export const SITE_FINANCEIRO =
+  "embrascabr.sharepoint.com,974e8c0b-7c42-4b4b-8f14-b3fa756c7dc9,7368c800-10c3-4ab3-a822-deb727b12f89";
+
 export function idDoSite(): string {
-  return exigir("GRAPH_SITE_ID");
+  return ambiente().GRAPH_SITE_ID ?? SITE_FINANCEIRO;
 }

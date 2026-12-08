@@ -51,7 +51,7 @@ export const statusIntegracoes = createServerFn({ method: "GET" })
           a.ENTRA_REDIRECT_URI
         ),
       },
-      sharepoint: { configurado: !!a.GRAPH_SITE_ID, biblioteca: nomeDaBiblioteca() },
+      sharepoint: { configurado: true, biblioteca: nomeDaBiblioteca() },
       alertas: { teams: !!a.ALERT_TEAMS_WEBHOOK_URL, email: !!a.ALERT_MAIL_FROM },
       ...contagens,
     };
