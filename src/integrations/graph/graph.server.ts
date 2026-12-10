@@ -1,8 +1,9 @@
 /**
  * Microsoft Graph chamado DIRETAMENTE (sem gateway de terceiros).
- * Token app-only (client credentials) do mesmo registro do Entra ID, com a
- * permissão Sites.Selected concedida apenas ao site "Financeiro".
- * O token fica em cache na memória do isolate até 5 min antes de expirar.
+ * Token app-only (client credentials) do mesmo registro do Entra ID, com
+ * permissão de aplicativo no SharePoint (Sites.ReadWrite.All ou Sites.Selected).
+ * O token fica em cache na memória até 5 min antes de expirar; em 401/403 o
+ * cache é descartado e a chamada é repetida uma vez com um token novo.
  */
 import { ambiente, exigir } from "@/lib/server/env.server";
 
@@ -41,12 +42,20 @@ async function obterToken(): Promise<string> {
 
 /** Chamada autenticada ao Graph. `caminho` começa com "/". */
 export async function graph(caminho: string, init: RequestInit = {}): Promise<Response> {
-  const token = await obterToken();
-  const r = await fetch(caminho.startsWith("https://") ? caminho : `${GRAPH}${caminho}`, {
-    ...init,
-    headers: { authorization: `Bearer ${token}`, ...(init.headers ?? {}) },
-    redirect: init.redirect ?? "follow",
-  });
+  const url = caminho.startsWith("https://") ? caminho : `${GRAPH}${caminho}`;
+  const chamar = async () =>
+    fetch(url, {
+      ...init,
+      headers: { authorization: `Bearer ${await obterToken()}`, ...(init.headers ?? {}) },
+      redirect: init.redirect ?? "follow",
+    });
+  let r = await chamar();
+  // Permissão concedida depois que o token foi emitido: o token em cache não a
+  // inclui. Descarta o cache e tenta uma única vez com um token novo.
+  if ((r.status === 401 || r.status === 403) && !(init.body instanceof ReadableStream)) {
+    tokenCache = undefined;
+    r = await chamar();
+  }
   if (!r.ok && r.status !== 302) {
     let codigo = "erro";
     try {
