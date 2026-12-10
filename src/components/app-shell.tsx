@@ -180,8 +180,7 @@ const NAV: ItemNav[] = [
     to: "/admin/regras",
     rotulo: "Regras e limites",
     icone: Settings2,
-    acao: "admin.ver",
-    emBreve: "Fase 3",
+    acao: "admin.limites.ver",
   },
   {
     to: "/admin/saude",

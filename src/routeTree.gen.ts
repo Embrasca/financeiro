@@ -23,6 +23,7 @@ import { Route as AuthMicrosoftRouteImport } from './routes/auth/microsoft'
 import { Route as AuthSairRouteImport } from './routes/auth/sair'
 import { Route as AuthenticatedAdminAcessosRouteImport } from './routes/_authenticated/admin/acessos'
 import { Route as AuthenticatedAdminIntegracoesRouteImport } from './routes/_authenticated/admin/integracoes'
+import { Route as AuthenticatedAdminRegrasRouteImport } from './routes/_authenticated/admin/regras'
 import { Route as AuthenticatedAdminUsuariosRouteImport } from './routes/_authenticated/admin/usuarios'
 import { Route as ApiAnexosIndexRouteImport } from './routes/api/anexos/index'
 import { Route as ApiAnexosIdRouteImport } from './routes/api/anexos/$id'
@@ -100,6 +101,12 @@ const AuthenticatedAdminIntegracoesRoute =
     path: '/admin/integracoes',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAdminRegrasRoute =
+  AuthenticatedAdminRegrasRouteImport.update({
+    id: '/admin/regras',
+    path: '/admin/regras',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminUsuariosRoute =
   AuthenticatedAdminUsuariosRouteImport.update({
     id: '/admin/usuarios',
@@ -136,6 +143,7 @@ export interface FileRoutesByFullPath {
   '/auth/sair': typeof AuthSairRoute
   '/admin/acessos': typeof AuthenticatedAdminAcessosRoute
   '/admin/integracoes': typeof AuthenticatedAdminIntegracoesRoute
+  '/admin/regras': typeof AuthenticatedAdminRegrasRoute
   '/admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/api/anexos/$id': typeof ApiAnexosIdRoute
   '/api/rotinas/$rotina': typeof ApiRotinasRotinaRoute
@@ -155,6 +163,7 @@ export interface FileRoutesByTo {
   '/': typeof AuthenticatedIndexRoute
   '/admin/acessos': typeof AuthenticatedAdminAcessosRoute
   '/admin/integracoes': typeof AuthenticatedAdminIntegracoesRoute
+  '/admin/regras': typeof AuthenticatedAdminRegrasRoute
   '/admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/api/anexos/$id': typeof ApiAnexosIdRoute
   '/api/rotinas/$rotina': typeof ApiRotinasRotinaRoute
@@ -176,6 +185,7 @@ export interface FileRoutesById {
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/admin/acessos': typeof AuthenticatedAdminAcessosRoute
   '/_authenticated/admin/integracoes': typeof AuthenticatedAdminIntegracoesRoute
+  '/_authenticated/admin/regras': typeof AuthenticatedAdminRegrasRoute
   '/_authenticated/admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/api/anexos/$id': typeof ApiAnexosIdRoute
   '/api/rotinas/$rotina': typeof ApiRotinasRotinaRoute
@@ -197,6 +207,7 @@ export interface FileRouteTypes {
     | '/auth/sair'
     | '/admin/acessos'
     | '/admin/integracoes'
+    | '/admin/regras'
     | '/admin/usuarios'
     | '/api/anexos/$id'
     | '/api/rotinas/$rotina'
@@ -216,6 +227,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin/acessos'
     | '/admin/integracoes'
+    | '/admin/regras'
     | '/admin/usuarios'
     | '/api/anexos/$id'
     | '/api/rotinas/$rotina'
@@ -236,6 +248,7 @@ export interface FileRouteTypes {
     | '/_authenticated/'
     | '/_authenticated/admin/acessos'
     | '/_authenticated/admin/integracoes'
+    | '/_authenticated/admin/regras'
     | '/_authenticated/admin/usuarios'
     | '/api/anexos/$id'
     | '/api/rotinas/$rotina'
@@ -356,6 +369,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminIntegracoesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/regras': {
+      id: '/_authenticated/admin/regras'
+      path: '/admin/regras'
+      fullPath: '/admin/regras'
+      preLoaderRoute: typeof AuthenticatedAdminRegrasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/usuarios': {
       id: '/_authenticated/admin/usuarios'
       path: '/admin/usuarios'
@@ -394,6 +414,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAdminAcessosRoute: typeof AuthenticatedAdminAcessosRoute
   AuthenticatedAdminIntegracoesRoute: typeof AuthenticatedAdminIntegracoesRoute
+  AuthenticatedAdminRegrasRoute: typeof AuthenticatedAdminRegrasRoute
   AuthenticatedAdminUsuariosRoute: typeof AuthenticatedAdminUsuariosRoute
 }
 
@@ -404,6 +425,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAdminAcessosRoute: AuthenticatedAdminAcessosRoute,
   AuthenticatedAdminIntegracoesRoute: AuthenticatedAdminIntegracoesRoute,
+  AuthenticatedAdminRegrasRoute: AuthenticatedAdminRegrasRoute,
   AuthenticatedAdminUsuariosRoute: AuthenticatedAdminUsuariosRoute,
 }
 
