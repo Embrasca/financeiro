@@ -307,6 +307,6 @@ export async function testarAcesso(): Promise<{ site: string; biblioteca: string
     `/sites/${encodeURIComponent(idDoSite())}?$select=displayName`,
   );
   const drive = await idDaBiblioteca();
-  const raiz = await graphJson<{ name: string }>(`/drives/${drive}/root?$select=name`);
-  return { site: site.displayName, biblioteca: raiz.name };
+  await graphJson<{ id: string }>(`/drives/${drive}/root?$select=id`);
+  return { site: site.displayName, biblioteca: nomeDaBiblioteca() };
 }

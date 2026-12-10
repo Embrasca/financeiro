@@ -20,7 +20,7 @@ Legenda de status: ⬜ a fazer · 🟨 em andamento · ✅ pronto · ⏸️ adia
 | Ativar segundo fator e DNSSEC no Registro.br | ✖ removido | Decisão do responsável (08/12/2026); independe do sistema. |
 | Registrar o aplicativo no Entra ID (endereço de retorno, grupos, Sites.Selected) | ✅ | Registrado em 08/12/2026 no modelo simplificado (sem grupos): retorno `/auth/callback`, `email` no token, `Sites.Selected` com consentimento. Primeiro login em produção em 08/12/2026. |
 | Ativar o segundo fator obrigatório e criar a conta de emergência | ✖ removido | Decisão do responsável (D38). |
-| Criar o site Financeiro no SharePoint (biblioteca, colunas, permissões) | 🟨 site ✅; biblioteca pendente (responsável) | Site FINANCEIRO existe. Criar a biblioteca `Sistema Financeiro`, colunas e permissões (`docs/ENTRA-ID.md` §5.1; D39). |
+| Criar o site Financeiro no SharePoint (biblioteca, colunas, permissões) | ✅ | Site FINANCEIRO; biblioteca `Sistema Financeiro` com as 6 colunas; app com `Sites.ReadWrite.All` (escolha do responsável, só com cliques). Acesso testado e estrutura de 2026 criada (75 pastas) em 10/12/2026. |
 | Criar o modelo de dados (débito = crédito, períodos, sem exclusão, RLS) | ✅ | Migrations 0001–0008; balanceamento, estorno e imutabilidade na 0007 (D40). 47 testes de banco. |
 | Implementar o login com MSAL, a sessão e os perfis por grupo | ✅ | OIDC + PKCE no servidor; perfis pelo cadastro no sistema (D36). Funcionando em produção desde 08/12/2026. |
 | Implementar a trilha de auditoria | ✅ | Triggers de auditoria imutável + telas *Acessos* e *Auditoria* + alerta de perfis (D41). |
