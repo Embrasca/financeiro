@@ -36,3 +36,6 @@ logs
 .idea
 .DS_Store
 *.sw?
+
+# Prints de verificação gerados localmente
+/*.png
