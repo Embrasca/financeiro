@@ -31,7 +31,7 @@ const LEITURA: Perfil[] = ["financeiro", "aprovador", "contador", "ti"];
 export const ACOES = {
   "financeiro.ler": LEITURA,
   "plano_contas.editar": ["contador"],
-  "categorias.editar": ["financeiro", "contador"],
+  "categorias.editar": ["financeiro", "contador", "ti"],
   "centros_custo.editar": ["financeiro", "contador"],
   "parceiros.editar": ["financeiro"],
   "contas_bancarias.editar": ["financeiro"],

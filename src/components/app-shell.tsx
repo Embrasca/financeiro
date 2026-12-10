@@ -136,7 +136,6 @@ const NAV: ItemNav[] = [
     rotulo: "Categorias (de-para)",
     icone: Tags,
     acao: "financeiro.ler",
-    emBreve: "Fase 2",
   },
   {
     to: "/cadastros/centros-de-custo",

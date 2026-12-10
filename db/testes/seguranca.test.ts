@@ -412,12 +412,17 @@ describe("Regras de cadastro no banco", () => {
     ).resolves.toBeTruthy();
   });
 
-  it("categoria sem conta é recusada", async () => {
-    await falhaCom(
-      como(["contador"], (c) =>
+  it("categoria sem conta fica pendente (0009); TI cadastra; aprovador não", async () => {
+    await expect(
+      como(["ti"], (c) =>
         c.query(`INSERT INTO categorias (nome, tipo) VALUES ($1, 'despesa')`, [unico("Cat")]),
       ),
-      "EMB05",
+    ).resolves.toBeTruthy();
+    await falhaCom(
+      como(["aprovador"], (c) =>
+        c.query(`INSERT INTO categorias (nome, tipo) VALUES ($1, 'despesa')`, [unico("Cat")]),
+      ),
+      "42501",
     );
   });
 

@@ -25,6 +25,7 @@ import { Route as AuthenticatedAdminAcessosRouteImport } from './routes/_authent
 import { Route as AuthenticatedAdminIntegracoesRouteImport } from './routes/_authenticated/admin/integracoes'
 import { Route as AuthenticatedAdminRegrasRouteImport } from './routes/_authenticated/admin/regras'
 import { Route as AuthenticatedAdminUsuariosRouteImport } from './routes/_authenticated/admin/usuarios'
+import { Route as AuthenticatedCadastrosCategoriasRouteImport } from './routes/_authenticated/cadastros/categorias'
 import { Route as ApiAnexosIndexRouteImport } from './routes/api/anexos/index'
 import { Route as ApiAnexosIdRouteImport } from './routes/api/anexos/$id'
 import { Route as ApiRotinasRotinaRouteImport } from './routes/api/rotinas/$rotina'
@@ -113,6 +114,12 @@ const AuthenticatedAdminUsuariosRoute =
     path: '/admin/usuarios',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCadastrosCategoriasRoute =
+  AuthenticatedCadastrosCategoriasRouteImport.update({
+    id: '/cadastros/categorias',
+    path: '/cadastros/categorias',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ApiAnexosIndexRoute = ApiAnexosIndexRouteImport.update({
   id: '/api/anexos/',
   path: '/api/anexos/',
@@ -145,6 +152,7 @@ export interface FileRoutesByFullPath {
   '/admin/integracoes': typeof AuthenticatedAdminIntegracoesRoute
   '/admin/regras': typeof AuthenticatedAdminRegrasRoute
   '/admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
+  '/cadastros/categorias': typeof AuthenticatedCadastrosCategoriasRoute
   '/api/anexos/$id': typeof ApiAnexosIdRoute
   '/api/rotinas/$rotina': typeof ApiRotinasRotinaRoute
   '/api/anexos/': typeof ApiAnexosIndexRoute
@@ -165,6 +173,7 @@ export interface FileRoutesByTo {
   '/admin/integracoes': typeof AuthenticatedAdminIntegracoesRoute
   '/admin/regras': typeof AuthenticatedAdminRegrasRoute
   '/admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
+  '/cadastros/categorias': typeof AuthenticatedCadastrosCategoriasRoute
   '/api/anexos/$id': typeof ApiAnexosIdRoute
   '/api/rotinas/$rotina': typeof ApiRotinasRotinaRoute
   '/api/anexos': typeof ApiAnexosIndexRoute
@@ -187,6 +196,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/integracoes': typeof AuthenticatedAdminIntegracoesRoute
   '/_authenticated/admin/regras': typeof AuthenticatedAdminRegrasRoute
   '/_authenticated/admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
+  '/_authenticated/cadastros/categorias': typeof AuthenticatedCadastrosCategoriasRoute
   '/api/anexos/$id': typeof ApiAnexosIdRoute
   '/api/rotinas/$rotina': typeof ApiRotinasRotinaRoute
   '/api/anexos/': typeof ApiAnexosIndexRoute
@@ -209,6 +219,7 @@ export interface FileRouteTypes {
     | '/admin/integracoes'
     | '/admin/regras'
     | '/admin/usuarios'
+    | '/cadastros/categorias'
     | '/api/anexos/$id'
     | '/api/rotinas/$rotina'
     | '/api/anexos/'
@@ -229,6 +240,7 @@ export interface FileRouteTypes {
     | '/admin/integracoes'
     | '/admin/regras'
     | '/admin/usuarios'
+    | '/cadastros/categorias'
     | '/api/anexos/$id'
     | '/api/rotinas/$rotina'
     | '/api/anexos'
@@ -250,6 +262,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/integracoes'
     | '/_authenticated/admin/regras'
     | '/_authenticated/admin/usuarios'
+    | '/_authenticated/cadastros/categorias'
     | '/api/anexos/$id'
     | '/api/rotinas/$rotina'
     | '/api/anexos/'
@@ -383,6 +396,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminUsuariosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/cadastros/categorias': {
+      id: '/_authenticated/cadastros/categorias'
+      path: '/cadastros/categorias'
+      fullPath: '/cadastros/categorias'
+      preLoaderRoute: typeof AuthenticatedCadastrosCategoriasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/anexos/': {
       id: '/api/anexos/'
       path: '/api/anexos'
@@ -416,6 +436,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminIntegracoesRoute: typeof AuthenticatedAdminIntegracoesRoute
   AuthenticatedAdminRegrasRoute: typeof AuthenticatedAdminRegrasRoute
   AuthenticatedAdminUsuariosRoute: typeof AuthenticatedAdminUsuariosRoute
+  AuthenticatedCadastrosCategoriasRoute: typeof AuthenticatedCadastrosCategoriasRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -427,6 +448,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminIntegracoesRoute: AuthenticatedAdminIntegracoesRoute,
   AuthenticatedAdminRegrasRoute: AuthenticatedAdminRegrasRoute,
   AuthenticatedAdminUsuariosRoute: AuthenticatedAdminUsuariosRoute,
+  AuthenticatedCadastrosCategoriasRoute: AuthenticatedCadastrosCategoriasRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
