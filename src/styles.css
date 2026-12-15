@@ -60,6 +60,11 @@
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-success-soft: var(--success-soft);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -112,6 +117,13 @@
   --warning: oklch(0.78 0.14 75);
   --warning-foreground: oklch(0.20 0.04 75);
 
+  /* Status financeiros: pago, a vencer, vencido, em aprovação (versão forte e versão suave p/ fundos) */
+  --success-soft: oklch(0.955 0.04 150);
+  --warning-soft: oklch(0.965 0.04 85);
+  --danger-soft: oklch(0.96 0.03 25);
+  --info: oklch(0.5 0.09 240);
+  --info-soft: oklch(0.95 0.015 240);
+
   --border: oklch(0.92 0.006 255);
   --input: oklch(0.92 0.006 255);
   --ring: oklch(0.5 0.09 240);
@@ -148,6 +160,11 @@
   --muted-foreground: oklch(0.7 0.02 260);
   --accent: oklch(0.3 0.04 240);
   --accent-foreground: oklch(0.85 0.05 240);
+  --success-soft: oklch(0.3 0.05 150);
+  --warning-soft: oklch(0.3 0.045 85);
+  --danger-soft: oklch(0.3 0.05 25);
+  --info: oklch(0.68 0.1 240);
+  --info-soft: oklch(0.3 0.04 240);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.68 0.1 240);
@@ -185,5 +202,45 @@
   .data {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+}
+
+/* ---------- Animações (mesmo ritmo do Embrasca CRM: sutis, 150–260 ms) ---------- */
+@keyframes entrada-sobe {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes entrada-zoom {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pulso-perigo {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--danger-pulso) 0%, transparent); }
+  50% { box-shadow: 0 0 0 5px color-mix(in oklch, var(--danger-pulso) 28%, transparent); }
+}
+@keyframes pulso-aviso {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--warning) 0%, transparent); }
+  50% { box-shadow: 0 0 0 5px color-mix(in oklch, var(--warning) 32%, transparent); }
+}
+
+@layer components {
+  :root { --danger-pulso: var(--destructive); }
+
+  /* Cada tela sobe suavemente ao abrir. */
+  .conteudo > * { animation: entrada-sobe 260ms ease-out both; }
+  /* Cartões de indicador entram com zoom leve e sobem ao passar o mouse. */
+  .kpi { animation: entrada-zoom 220ms ease-out both; transition: transform 150ms, box-shadow 150ms; }
+  .kpi:hover { transform: translateY(-2px); }
+  /* Alertas que pedem atenção (vencido, pendência, crítico). */
+  .pulso-perigo { animation: pulso-perigo 2s ease-in-out infinite; }
+  .pulso-aviso { animation: pulso-aviso 2s ease-in-out infinite; }
+}
+
+/* Quem pede "reduzir movimento" no sistema não vê animações. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

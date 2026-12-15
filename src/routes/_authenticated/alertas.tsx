@@ -18,9 +18,9 @@ export const Route = createFileRoute("/_authenticated/alertas")({
 });
 
 const SEVERIDADE = {
-  info: { rotulo: "Informativo", variante: "secondary" },
-  atencao: { rotulo: "Atenção", variante: "outline" },
-  critico: { rotulo: "Crítico", variante: "destructive" },
+  info: { rotulo: "Informativo", variante: "info" },
+  atencao: { rotulo: "Atenção", variante: "aviso" },
+  critico: { rotulo: "Crítico", variante: "perigo" },
 } as const;
 
 function Alertas() {
@@ -63,7 +63,10 @@ function Alertas() {
               key={a.id}
               className={`p-4 flex items-start gap-4 ${a.visto ? "" : "bg-primary/5"}`}
             >
-              <Badge variant={SEVERIDADE[a.severidade].variante} className="shrink-0">
+              <Badge
+                variant={SEVERIDADE[a.severidade].variante}
+                className={`shrink-0 ${a.severidade === "critico" && !a.visto ? "pulso-perigo" : ""}`}
+              >
                 {SEVERIDADE[a.severidade].rotulo}
               </Badge>
               <div className="flex-1 min-w-0">

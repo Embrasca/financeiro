@@ -30,7 +30,7 @@ export function KpiCard({
   caption,
 }: KpiCardProps) {
   return (
-    <div className="rounded-xl border border-border bg-card p-5 shadow-soft hover:shadow-elevated transition-shadow">
+    <div className="kpi rounded-xl border border-border bg-card p-5 shadow-soft hover:shadow-elevated">
       <div className="flex items-start justify-between">
         <div className={cn("size-10 rounded-lg grid place-items-center", accentMap[accent])}>
           <Icon className="size-5" />

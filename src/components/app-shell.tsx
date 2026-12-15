@@ -236,7 +236,7 @@ function Navegacao({ aoNavegar }: { aoNavegar?: () => void }) {
             to={item.to as never}
             onClick={aoNavegar}
             className={cn(
-              "flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition-colors border-l-[3px]",
+              "flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.97] border-l-[3px]",
               ativo
                 ? "bg-sidebar-accent text-sidebar-accent-foreground border-primary"
                 : "border-transparent text-sidebar-foreground hover:bg-secondary",
@@ -358,7 +358,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </header>
-        <div className="p-4 sm:p-6 lg:p-10">{children}</div>
+        <div className="conteudo p-4 sm:p-6 lg:p-10">{children}</div>
       </main>
     </div>
   );
