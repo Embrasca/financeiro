@@ -2,7 +2,13 @@ import logoUrl from "@/assets/logo.svg";
 import { cn } from "@/lib/utils";
 
 /** Marca EMBRASCA.FINANCEIRO — mesmo padrão da EMBRASCA.CRM (ícone verde + nome + produto em azul). */
-export function Logo({ className, tamanho = "md" }: { className?: string; tamanho?: "sm" | "md" | "lg" }) {
+export function Logo({
+  className,
+  tamanho = "md",
+}: {
+  className?: string;
+  tamanho?: "sm" | "md" | "lg";
+}) {
   const grande = tamanho === "lg";
   return (
     <span className={cn("inline-flex items-center gap-2 select-none max-w-full", className)}>
