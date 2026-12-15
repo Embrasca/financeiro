@@ -254,7 +254,7 @@ function Navegacao({ aoNavegar }: { aoNavegar?: () => void }) {
 function Marca() {
   return (
     <Link to="/" aria-label="Embrasca Financeiro — início">
-      <Logo />
+      <Logo tamanho="sm" />
     </Link>
   );
 }
@@ -275,7 +275,7 @@ function RodapeAmbiente() {
 function BarraLateral({ aoNavegar }: { aoNavegar?: () => void }) {
   return (
     <>
-      <div className="h-[52px] px-5 flex items-center">
+      <div className="h-[52px] px-4 flex items-center">
         <Marca />
       </div>
       <Navegacao aoNavegar={aoNavegar} />

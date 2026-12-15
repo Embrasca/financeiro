@@ -10,11 +10,11 @@ export function renderErrorPage(): string {
     <style>
       body { font: 15px/1.5 Inter, system-ui, -apple-system, sans-serif; background: #f7f8fa; color: #1b2233; display: grid; place-items: center; min-height: 100vh; margin: 0; padding: 1.5rem; }
       .card { max-width: 28rem; width: 100%; text-align: center; padding: 2rem; background: #fff; border: 1px solid #e6e9ef; border-radius: 1rem; box-shadow: 0 8px 24px rgba(20,30,60,.06); }
-      .marca { display: inline-flex; align-items: center; gap: .5rem; font-weight: 600; color: #2563eb; margin-bottom: 1rem; }
-      .ponto { width: .6rem; height: .6rem; border-radius: 999px; background: #2563eb; }
+      .marca { display: inline-flex; align-items: center; gap: .5rem; font-weight: 600; color: #2B6991; margin-bottom: 1rem; }
+      .ponto { width: .6rem; height: .6rem; border-radius: 999px; background: #2B6991; }
       h1 { font-size: 1.25rem; margin: 0 0 0.5rem; }
       p { color: #5a6478; margin: 0 0 1.5rem; }
-      a { display: inline-block; padding: 0.5rem 1rem; border-radius: 0.5rem; text-decoration: none; background: #2563eb; color: #fff; }
+      a { display: inline-block; padding: 0.5rem 1rem; border-radius: 0.5rem; text-decoration: none; background: #2B6991; color: #fff; }
     </style>
   </head>
   <body>

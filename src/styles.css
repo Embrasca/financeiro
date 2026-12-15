@@ -26,7 +26,7 @@
 
 /*
  * Embrasca Financeiro — mesmo design system do Embrasca CRM
- * Fonte Inter, menu lateral branco, fundo cinza-azulado, destaque azul
+ * Fonte Inter, menu lateral branco, fundo cinza-azulado, destaque azul-petróleo (mais sóbrio que o do CRM)
  */
 
 @theme inline {
@@ -94,11 +94,11 @@
   --popover-foreground: oklch(0.21 0.03 265);
 
   /* Destaque: azul do CRM */
-  --primary: oklch(0.55 0.22 263);
+  --primary: oklch(0.5 0.09 240);
   --primary-foreground: oklch(0.99 0 0);
 
-  --accent: oklch(0.95 0.025 258);
-  --accent-foreground: oklch(0.45 0.2 263);
+  --accent: oklch(0.95 0.015 240);
+  --accent-foreground: oklch(0.42 0.09 240);
 
   --secondary: oklch(0.96 0.006 255);
   --secondary-foreground: oklch(0.28 0.03 265);
@@ -114,23 +114,23 @@
 
   --border: oklch(0.92 0.006 255);
   --input: oklch(0.92 0.006 255);
-  --ring: oklch(0.55 0.22 263);
+  --ring: oklch(0.5 0.09 240);
 
-  --chart-1: oklch(0.55 0.22 263);
+  --chart-1: oklch(0.5 0.09 240);
   --chart-2: oklch(0.62 0.16 150);
   --chart-3: oklch(0.78 0.14 75);
   --chart-4: oklch(0.58 0.22 27);
-  --chart-5: oklch(0.55 0.2 300);
+  --chart-5: oklch(0.55 0.12 300);
 
   /* Menu lateral branco, item ativo em azul claro */
   --sidebar: oklch(1 0 0);
   --sidebar-foreground: oklch(0.3 0.03 265);
-  --sidebar-primary: oklch(0.55 0.22 263);
+  --sidebar-primary: oklch(0.5 0.09 240);
   --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.95 0.03 258);
-  --sidebar-accent-foreground: oklch(0.5 0.22 263);
+  --sidebar-accent: oklch(0.95 0.015 240);
+  --sidebar-accent-foreground: oklch(0.42 0.09 240);
   --sidebar-border: oklch(0.92 0.006 255);
-  --sidebar-ring: oklch(0.55 0.22 263);
+  --sidebar-ring: oklch(0.5 0.09 240);
 }
 
 .dark {
@@ -140,17 +140,17 @@
   --card-foreground: oklch(0.96 0.005 255);
   --popover: oklch(0.22 0.025 265);
   --popover-foreground: oklch(0.96 0.005 255);
-  --primary: oklch(0.65 0.2 263);
+  --primary: oklch(0.68 0.1 240);
   --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.28 0.03 265);
   --secondary-foreground: oklch(0.96 0.005 255);
   --muted: oklch(0.28 0.03 265);
   --muted-foreground: oklch(0.7 0.02 260);
-  --accent: oklch(0.3 0.06 263);
-  --accent-foreground: oklch(0.85 0.08 258);
+  --accent: oklch(0.3 0.04 240);
+  --accent-foreground: oklch(0.85 0.05 240);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.65 0.2 263);
+  --ring: oklch(0.68 0.1 240);
 }
 
 @layer base {
