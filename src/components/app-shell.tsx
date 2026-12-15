@@ -27,7 +27,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
-import logoUrl from "@/assets/logo.svg";
+import { Logo } from "@/components/logo";
 import { NotificationsBell } from "@/components/notifications-bell";
 import { SeletorCompetencia } from "@/components/seletor-competencia";
 import {
@@ -200,13 +200,16 @@ function Navegacao({ aoNavegar }: { aoNavegar?: () => void }) {
   );
 
   return (
-    <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-0.5" aria-label="Menu principal">
+    <nav className="flex-1 overflow-y-auto pb-4 px-3 space-y-0.5" aria-label="Menu principal">
+      <div className="px-3 pt-5 pb-1 text-[10px] uppercase tracking-[0.2em] text-muted-foreground font-semibold">
+        Espaço financeiro
+      </div>
       {itens.map((item, i) => {
         if (item.tipo === "secao") {
           return (
             <div
               key={i}
-              className="px-3 pt-5 pb-2 text-[10px] uppercase tracking-[0.18em] text-sidebar-foreground/45 font-semibold"
+              className="px-3 pt-6 pb-2 text-[10px] uppercase tracking-[0.2em] text-muted-foreground font-semibold"
             >
               {item.rotulo}
             </div>
@@ -217,7 +220,7 @@ function Navegacao({ aoNavegar }: { aoNavegar?: () => void }) {
           return (
             <div
               key={i}
-              className="flex items-center gap-3 px-3 py-2 rounded-md text-sm text-sidebar-foreground/35 cursor-not-allowed"
+              className="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-semibold text-muted-foreground/60 cursor-not-allowed"
               title={`Disponível na ${item.emBreve}`}
             >
               <Icone className="size-4" />
@@ -233,10 +236,10 @@ function Navegacao({ aoNavegar }: { aoNavegar?: () => void }) {
             to={item.to as never}
             onClick={aoNavegar}
             className={cn(
-              "flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors",
+              "flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold transition-colors border-l-[3px]",
               ativo
-                ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+                ? "bg-sidebar-accent text-sidebar-accent-foreground border-primary"
+                : "border-transparent text-sidebar-foreground hover:bg-secondary",
             )}
           >
             <Icone className="size-4" />
@@ -250,17 +253,8 @@ function Navegacao({ aoNavegar }: { aoNavegar?: () => void }) {
 
 function Marca() {
   return (
-    <Link to="/" className="flex items-center gap-2.5">
-      {/* Fundo branco: o verde da marca não some sobre o menu verde-escuro. */}
-      <div className="size-10 shrink-0 rounded-xl bg-white grid place-items-center shadow-sm ring-1 ring-black/5">
-        <img src={logoUrl} alt="Embrasca" className="size-8" />
-      </div>
-      <div>
-        <div className="font-display font-semibold tracking-tight">Embrasca Financeiro</div>
-        <div className="text-[11px] text-sidebar-foreground/60 uppercase tracking-widest">
-          Lançamentos auditáveis
-        </div>
-      </div>
+    <Link to="/" aria-label="Embrasca Financeiro — início">
+      <Logo />
     </Link>
   );
 }
@@ -269,7 +263,7 @@ function RodapeAmbiente() {
   const { ambiente } = useUsuario();
   const producao = ambiente === "producao";
   return (
-    <div className="p-4 border-t border-sidebar-border text-xs text-sidebar-foreground/60">
+    <div className="p-4 border-t border-sidebar-border text-xs text-muted-foreground">
       <div className="flex items-center gap-2">
         <div className={cn("size-2 rounded-full", producao ? "bg-success" : "bg-warning")} />
         Ambiente: {producao ? "Produção" : "Testes"}
@@ -281,7 +275,7 @@ function RodapeAmbiente() {
 function BarraLateral({ aoNavegar }: { aoNavegar?: () => void }) {
   return (
     <>
-      <div className="px-6 py-6 border-b border-sidebar-border">
+      <div className="h-[52px] px-5 flex items-center">
         <Marca />
       </div>
       <Navegacao aoNavegar={aoNavegar} />
@@ -332,17 +326,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [menuAberto, setMenuAberto] = useState(false);
   return (
     <div className="min-h-screen flex">
-      <aside className="w-72 shrink-0 bg-sidebar text-sidebar-foreground hidden lg:flex flex-col border-r border-sidebar-border sticky top-0 h-screen">
+      <aside className="w-64 shrink-0 bg-sidebar text-sidebar-foreground hidden lg:flex flex-col border-r border-sidebar-border sticky top-0 h-screen">
         <BarraLateral />
       </aside>
       <main className="flex-1 min-w-0">
-        <header className="border-b border-border bg-background/60 backdrop-blur sticky top-0 z-10">
+        <header className="border-b border-border bg-card sticky top-0 z-10">
           <div className="px-4 sm:px-6 lg:px-10 py-3 flex items-center justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-3 min-w-0">
               <Sheet open={menuAberto} onOpenChange={setMenuAberto}>
                 <SheetTrigger asChild>
                   <button
-                    className="lg:hidden rounded-md p-2 hover:bg-accent"
+                    className="lg:hidden rounded-md p-2 hover:bg-secondary"
                     aria-label="Abrir menu"
                   >
                     <Menu className="size-5" />
@@ -350,7 +344,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </SheetTrigger>
                 <SheetContent
                   side="left"
-                  className="w-72 p-0 bg-sidebar text-sidebar-foreground border-sidebar-border flex flex-col"
+                  className="w-64 p-0 bg-sidebar text-sidebar-foreground border-sidebar-border flex flex-col"
                 >
                   <SheetTitle className="sr-only">Menu</SheetTitle>
                   <BarraLateral aoNavegar={() => setMenuAberto(false)} />

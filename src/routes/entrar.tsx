@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AlertTriangle, ShieldCheck } from "lucide-react";
 import { z } from "zod";
-import logoUrl from "@/assets/logo.svg";
+import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { ADMINISTRADOR, ROTULO_PERFIL, PERFIS } from "@/lib/perfis";
 import { obterSessaoAtual, opcoesDeLogin } from "@/lib/sessao.functions";
@@ -30,18 +30,8 @@ function Entrar() {
   return (
     <div className="min-h-screen grid place-items-center px-4">
       <div className="w-full max-w-md space-y-6">
-        <div className="flex items-center gap-3 justify-center">
-          <div className="size-14 shrink-0 rounded-2xl bg-white grid place-items-center shadow-sm ring-1 ring-black/5">
-            <img src={logoUrl} alt="Embrasca" className="size-11" />
-          </div>
-          <div>
-            <div className="font-display text-xl font-semibold tracking-tight">
-              Embrasca Financeiro
-            </div>
-            <div className="text-[11px] text-muted-foreground uppercase tracking-widest">
-              Lançamentos auditáveis
-            </div>
-          </div>
+        <div className="flex justify-center">
+          <Logo tamanho="lg" />
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-8 shadow-soft space-y-5">
