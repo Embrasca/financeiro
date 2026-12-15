@@ -149,7 +149,6 @@ const NAV: ItemNav[] = [
     rotulo: "Clientes e fornecedores",
     icone: Building2,
     acao: "financeiro.ler",
-    emBreve: "Fase 2",
   },
   {
     to: "/cadastros/contas-bancarias",
