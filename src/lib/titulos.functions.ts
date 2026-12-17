@@ -306,3 +306,65 @@ export const importarTitulosPagar = createServerFn({ method: "POST" })
       return { criados: prontas.length, parceirosNovos };
     });
   });
+
+/* ---------- Cadastro rápido, dentro do formulário (padrão "+ Adicionar novo" do CRM) ---------- */
+
+const nomeRapido = z.object({
+  nome: z.string().trim().min(2, "Digite ao menos 2 letras.").max(120),
+});
+
+/** Fornecedor novo só com o nome (CPF/CNPJ completa depois). Reaproveita um de nome igual. */
+export const criarFornecedorRapido = createServerFn({ method: "POST" })
+  .middleware([comPerfil("parceiros.editar")])
+  .validator((d: unknown) => nomeRapido.parse(d))
+  .handler(async ({ data, context }) =>
+    context.banco(async (c) => {
+      const existente = await c.query<{ id: string; razao_social: string }>(
+        "SELECT id, razao_social FROM parceiros WHERE lower(trim(razao_social)) = lower($1) LIMIT 1",
+        [data.nome],
+      );
+      if (existente.rows[0])
+        return { id: existente.rows[0].id, nome: existente.rows[0].razao_social, existia: true };
+      const { rows } = await c.query<{ id: string }>(
+        "INSERT INTO parceiros (razao_social, papel) VALUES ($1, 'fornecedor') RETURNING id",
+        [data.nome],
+      );
+      return { id: rows[0]!.id, nome: data.nome, existia: false };
+    }),
+  );
+
+/** Categoria nova de despesa, pendente de conta contábil (o contador indica depois). */
+export const criarCategoriaRapida = createServerFn({ method: "POST" })
+  .middleware([comPerfil("categorias.editar")])
+  .validator((d: unknown) => nomeRapido.parse(d))
+  .handler(async ({ data, context }) =>
+    context.banco(async (c) => {
+      const existente = await c.query<{ id: string; nome: string }>(
+        "SELECT id, nome FROM categorias WHERE lower(nome) = lower($1) LIMIT 1",
+        [data.nome],
+      );
+      if (existente.rows[0]) return { ...existente.rows[0], existia: true };
+      const { rows } = await c.query<{ id: string }>(
+        "INSERT INTO categorias (nome, tipo) VALUES ($1, 'despesa') RETURNING id",
+        [data.nome],
+      );
+      return { id: rows[0]!.id, nome: data.nome, existia: false };
+    }),
+  );
+
+/** Centro de custo novo; o código (CC1, CC2…) é gerado sozinho. */
+export const criarCentroRapido = createServerFn({ method: "POST" })
+  .middleware([comPerfil("financeiro.ler")])
+  .validator((d: unknown) => nomeRapido.parse(d))
+  .handler(async ({ data, context }) =>
+    context.banco(async (c) => {
+      const { rows } = await c.query<{ id: string; rotulo: string }>(
+        `INSERT INTO centros_custo (codigo, nome)
+         SELECT 'CC' || (coalesce(max(substring(codigo from '^CC([0-9]+)$')::int), 0) + 1), $1
+         FROM centros_custo
+         RETURNING id, codigo || ' · ' || nome AS rotulo`,
+        [data.nome],
+      );
+      return rows[0]!;
+    }),
+  );

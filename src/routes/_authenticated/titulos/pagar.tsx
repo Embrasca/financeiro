@@ -16,6 +16,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/campos";
 import { CabecalhoPagina, Carregando, ErroCarregamento, Vazio } from "@/components/estados";
+import { ComboSelect } from "@/components/combo-select";
 import { ImportarContas } from "@/components/importar-contas";
 import { KpiCard } from "@/components/kpi-card";
 import { Badge } from "@/components/ui/badge";
@@ -36,12 +37,16 @@ import { formatarData } from "@/lib/dominio/formatos";
 import { exigirAcao } from "@/lib/guarda-rota";
 import {
   cancelarTituloPagar,
+  criarCategoriaRapida,
+  criarCentroRapido,
+  criarFornecedorRapido,
   listarTitulosPagar,
   opcoesTituloPagar,
   salvarTituloPagar,
   type SituacaoTitulo,
   type Titulo,
 } from "@/lib/titulos.functions";
+import { apagarRascunho, guardarRascunho, lerRascunho, useAvisoAoSair } from "@/lib/rascunho";
 import { useUsuario } from "@/lib/usuario";
 
 export const Route = createFileRoute("/_authenticated/titulos/pagar")({
@@ -92,8 +97,58 @@ const VAZIO: Formulario = {
   valor_a_definir: false,
 };
 
-const SELECT = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
 const centavos = (t: Titulo) => deBanco(t.valor_bruto);
+
+/** Opções dos seletores e os "+ Adicionar novo" (fornecedor, categoria, centro de custo). */
+function useOpcoes() {
+  const opcoes = useServerFn(opcoesTituloPagar);
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["titulos-opcoes"], queryFn: () => opcoes() });
+  const novoFornecedor = useServerFn(criarFornecedorRapido);
+  const novaCategoria = useServerFn(criarCategoriaRapida);
+  const novoCentro = useServerFn(criarCentroRapido);
+  const recarregar = () => qc.invalidateQueries({ queryKey: ["titulos-opcoes"] });
+  const tentar = async (fn: () => Promise<string>) => {
+    try {
+      return await fn();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível cadastrar.");
+      return null;
+    }
+  };
+  return {
+    dados: q.data,
+    criarFornecedor: (nome: string) =>
+      tentar(async () => {
+        const r = await novoFornecedor({ data: { nome } });
+        await recarregar();
+        toast.success(
+          r.existia
+            ? `“${r.nome}” já existia: foi escolhido.`
+            : `Fornecedor “${r.nome}” cadastrado. Complete o CPF/CNPJ em Clientes e fornecedores.`,
+        );
+        return r.id;
+      }),
+    criarCategoria: (nome: string) =>
+      tentar(async () => {
+        const r = await novaCategoria({ data: { nome } });
+        await recarregar();
+        toast.success(
+          r.existia
+            ? `“${r.nome}” já existia: foi escolhida.`
+            : `Categoria “${r.nome}” criada, pendente de conta contábil.`,
+        );
+        return r.id;
+      }),
+    criarCentro: (nome: string) =>
+      tentar(async () => {
+        const r = await novoCentro({ data: { nome } });
+        await recarregar();
+        toast.success(`Centro de custo “${r.rotulo}” criado.`);
+        return r.id;
+      }),
+  };
+}
 
 function ContasAPagar() {
   const listar = useServerFn(listarTitulosPagar);
@@ -106,6 +161,35 @@ function ContasAPagar() {
   const [editando, setEditando] = useState<Formulario | null>(null);
   const [cancelando, setCancelando] = useState<Titulo | null>(null);
   const [importando, setImportando] = useState(false);
+  const op = useOpcoes();
+  const salvarFn = useServerFn(salvarTituloPagar);
+  const qc = useQueryClient();
+
+  /** Edição direto na linha: grava na hora e oferece "Desfazer" (volta ao valor anterior). */
+  async function alterar(t: Titulo, mudanca: Partial<Formulario>, rotulo: string) {
+    const antes = paraFormulario(t);
+    try {
+      await salvarFn({ data: { ...antes, ...mudanca } });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível salvar.");
+      return;
+    }
+    await qc.invalidateQueries({ queryKey: ["titulos"] });
+    toast.success(`${rotulo} atualizado.`, {
+      action: {
+        label: "Desfazer",
+        onClick: async () => {
+          try {
+            await salvarFn({ data: antes });
+            await qc.invalidateQueries({ queryKey: ["titulos"] });
+            toast.success("Alteração desfeita.");
+          } catch (e) {
+            toast.error(e instanceof Error ? e.message : "Não foi possível desfazer.");
+          }
+        },
+      },
+    });
+  }
 
   const doMes = (q.data ?? []).filter((t) => todosOsMeses || t.competencia === competencia);
   const lista = doMes.filter((t) =>
@@ -116,6 +200,7 @@ function ContasAPagar() {
         : t.situacao === filtro,
   );
   const soma = (xs: Titulo[]) => xs.reduce((a, t) => a + centavos(t), 0);
+  const podeEditar = (t: Titulo) => editavel && t.situacao_gravada === "prevista";
   const abertas = doMes.filter((t) => t.situacao === "prevista" || t.situacao === "vencida");
   const vencidas = doMes.filter((t) => t.situacao === "vencida");
   const aVencer = doMes.filter((t) => t.situacao === "prevista");
@@ -233,17 +318,84 @@ function ContasAPagar() {
                 const s = SITUACAO[t.situacao];
                 return (
                   <tr key={t.id} className="border-t">
-                    <td className="p-3 data">{formatarData(t.vencimento)}</td>
+                    <td className="p-3 data">
+                      {podeEditar(t) ? (
+                        <TextoEditavel
+                          tipo="date"
+                          valor={t.vencimento}
+                          exibir={formatarData(t.vencimento)}
+                          aoSalvar={(v) =>
+                            v && v !== t.vencimento && alterar(t, { vencimento: v }, "Vencimento")
+                          }
+                        />
+                      ) : (
+                        formatarData(t.vencimento)
+                      )}
+                    </td>
                     <td className="p-3">
-                      <div className="font-medium">{t.parceiro}</div>
-                      <div className="text-xs text-muted-foreground">
+                      {podeEditar(t) ? (
+                        <ComboSelect
+                          valor={t.parceiro_id}
+                          opcoes={op.dados?.parceiros ?? [{ id: t.parceiro_id, nome: t.parceiro }]}
+                          aoEscolher={(v) =>
+                            v !== t.parceiro_id && alterar(t, { parceiro_id: v }, "Fornecedor")
+                          }
+                          aoCriar={op.criarFornecedor}
+                          rotuloCriar="Adicionar fornecedor"
+                          className="h-7 border-transparent bg-transparent px-1 font-medium hover:border-input"
+                        />
+                      ) : (
+                        <div className="font-medium">{t.parceiro}</div>
+                      )}
+                      <div className="text-xs text-muted-foreground px-1">
                         {t.descricao}
                         {t.numero_documento && ` · doc. ${t.numero_documento}`}
                       </div>
                     </td>
-                    <td className="p-3 text-muted-foreground">{t.categoria}</td>
+                    <td className="p-3 text-muted-foreground">
+                      {podeEditar(t) ? (
+                        <ComboSelect
+                          valor={t.categoria_id}
+                          opcoes={
+                            op.dados?.categorias ?? [{ id: t.categoria_id, nome: t.categoria }]
+                          }
+                          aoEscolher={(v) =>
+                            v !== t.categoria_id && alterar(t, { categoria_id: v }, "Categoria")
+                          }
+                          aoCriar={op.criarCategoria}
+                          rotuloCriar="Adicionar categoria"
+                          className="h-7 border-transparent bg-transparent px-1 hover:border-input"
+                        />
+                      ) : (
+                        t.categoria
+                      )}
+                    </td>
                     <td className="p-3 num">
-                      {t.valor_a_definir ? (
+                      {podeEditar(t) ? (
+                        <TextoEditavel
+                          tipo="text"
+                          valor={t.valor_a_definir ? "" : paraFormulario(t).valor}
+                          exibir={
+                            t.valor_a_definir ? (
+                              <Badge variant="aviso">a definir</Badge>
+                            ) : (
+                              formatar(centavos(t))
+                            )
+                          }
+                          alinhar="right"
+                          aoSalvar={(v) => {
+                            const limpo = v.trim();
+                            if (!limpo) return;
+                            try {
+                              deTexto(limpo);
+                            } catch {
+                              toast.error("Valor inválido. Use o formato 1.234,56.");
+                              return;
+                            }
+                            return alterar(t, { valor: limpo, valor_a_definir: false }, "Valor");
+                          }}
+                        />
+                      ) : t.valor_a_definir ? (
                         <Badge variant="aviso">a definir</Badge>
                       ) : (
                         formatar(centavos(t))
@@ -296,6 +448,60 @@ function ContasAPagar() {
   );
 }
 
+/** Texto que vira campo ao clicar: Enter ou sair do campo grava, Esc cancela. */
+function TextoEditavel({
+  tipo,
+  valor,
+  exibir,
+  alinhar,
+  aoSalvar,
+}: {
+  tipo: "date" | "text";
+  valor: string;
+  exibir: React.ReactNode;
+  alinhar?: "right";
+  aoSalvar: (v: string) => unknown;
+}) {
+  const [editando, setEditando] = useState(false);
+  const [v, setV] = useState(valor);
+  if (!editando)
+    return (
+      <button
+        type="button"
+        title="Clique para editar"
+        className={`rounded px-1 py-0.5 hover:bg-accent ${alinhar === "right" ? "text-right w-full" : "text-left"}`}
+        onClick={() => {
+          setV(valor);
+          setEditando(true);
+        }}
+      >
+        {exibir}
+      </button>
+    );
+  const concluir = () => {
+    setEditando(false);
+    if (v !== valor) void aoSalvar(v);
+  };
+  return (
+    <Input
+      autoFocus
+      type={tipo}
+      value={v}
+      inputMode={tipo === "text" ? "decimal" : undefined}
+      className={`h-8 w-36 ${alinhar === "right" ? "ml-auto text-right num" : ""}`}
+      onChange={(e) => setV(e.target.value)}
+      onBlur={concluir}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") {
+          setV(valor);
+          setEditando(false);
+        }
+      }}
+    />
+  );
+}
+
 function paraFormulario(t: Titulo): Formulario {
   const c = centavos(t);
   return {
@@ -313,68 +519,90 @@ function paraFormulario(t: Titulo): Formulario {
   };
 }
 
+const CHAVE_RASCUNHO = "conta-pagar-nova";
+
 function DialogoConta({ inicial, fechar }: { inicial: Formulario; fechar: () => void }) {
   const salvar = useServerFn(salvarTituloPagar);
-  const opcoes = useServerFn(opcoesTituloPagar);
-  const qo = useQuery({ queryKey: ["titulos-opcoes"], queryFn: () => opcoes() });
+  const op = useOpcoes();
   const qc = useQueryClient();
-  const [f, setF] = useState<Formulario>(inicial);
+  const nova = !inicial.id;
+  // Conta nova: se sobrou um rascunho (aba fechada sem querer), ele volta preenchido.
+  const [f, setF] = useState<Formulario>(() => {
+    if (!nova) return inicial;
+    const guardado = lerRascunho<Formulario>(CHAVE_RASCUNHO);
+    return guardado ? { ...inicial, ...guardado, id: undefined } : inicial;
+  });
+  const [recuperado] = useState(() => nova && lerRascunho(CHAVE_RASCUNHO) !== null);
+  const alterado = JSON.stringify(f) !== JSON.stringify(inicial);
+  useAvisoAoSair(alterado);
+
+  const set = <K extends keyof Formulario>(k: K, v: Formulario[K]) => {
+    const novo = { ...f, [k]: v };
+    setF(novo);
+    if (nova) guardarRascunho(CHAVE_RASCUNHO, novo);
+  };
   const m = useMutation({
     mutationFn: () => {
       if (!f.valor_a_definir) deTexto(f.valor); // valida o formato antes de enviar
       return salvar({ data: f });
     },
     onSuccess: async () => {
+      apagarRascunho(CHAVE_RASCUNHO);
       toast.success(inicial.id ? "Conta atualizada." : "Conta cadastrada.");
       await qc.invalidateQueries({ queryKey: ["titulos"] });
       fechar();
     },
     onError: (e) => toast.error(e.message),
   });
-  const set = <K extends keyof Formulario>(k: K, v: Formulario[K]) => setF({ ...f, [k]: v });
-  const semConta = qo.data?.categorias.find((c) => c.id === f.categoria_id)?.sem_conta;
+  const tentarFechar = () => {
+    if (alterado && !window.confirm("Há alterações não salvas. Sair mesmo assim?")) return;
+    fechar();
+  };
+  const semConta = op.dados?.categorias.find((c) => c.id === f.categoria_id)?.sem_conta;
+  const descartar = () => {
+    apagarRascunho(CHAVE_RASCUNHO);
+    setF({ ...VAZIO });
+  };
 
   return (
-    <Dialog open onOpenChange={(aberto) => !aberto && fechar()}>
+    <Dialog open onOpenChange={(aberto) => !aberto && tentarFechar()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{inicial.id ? "Editar conta a pagar" : "Nova conta a pagar"}</DialogTitle>
           <DialogDescription>
             Fornecedor, descrição, categoria, vencimento e valor são obrigatórios. A competência é o
-            mês do vencimento.
+            mês do vencimento. Se o fornecedor ou a categoria não existir, digite o nome e use
+            “Adicionar novo”.
           </DialogDescription>
         </DialogHeader>
+        {recuperado && !alterado && (
+          <p className="text-xs text-muted-foreground">Rascunho anterior recuperado.</p>
+        )}
         <form
           id="form-conta"
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
+            if (!f.parceiro_id || !f.categoria_id) {
+              toast.error("Escolha o fornecedor e a categoria.");
+              return;
+            }
             m.mutate();
           }}
         >
-          <Field
-            label="Fornecedor"
-            htmlFor="ct-parceiro"
-            hint={
-              qo.data && qo.data.parceiros.length === 0
-                ? "Nenhum fornecedor cadastrado. Cadastre em Clientes e fornecedores ou use a importação."
-                : undefined
-            }
-          >
-            <select
+          <Field label="Fornecedor" htmlFor="ct-parceiro">
+            <ComboSelect
               id="ct-parceiro"
-              className={SELECT}
-              value={f.parceiro_id}
-              onChange={(e) => set("parceiro_id", e.target.value)}
-              required
-            >
-              <option value="">Escolher…</option>
-              {qo.data?.parceiros.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nome}
-                </option>
-              ))}
-            </select>
+              valor={f.parceiro_id}
+              opcoes={op.dados?.parceiros ?? []}
+              aoEscolher={(v) => set("parceiro_id", v)}
+              aoCriar={async (nome) => {
+                const id = await op.criarFornecedor(nome);
+                return id;
+              }}
+              rotuloCriar="Adicionar fornecedor"
+              placeholder="Buscar ou cadastrar fornecedor…"
+            />
           </Field>
           <Field label="Descrição" htmlFor="ct-desc">
             <Input
@@ -395,20 +623,15 @@ function DialogoConta({ inicial, fechar }: { inicial: Formulario; fechar: () => 
                 : undefined
             }
           >
-            <select
+            <ComboSelect
               id="ct-cat"
-              className={SELECT}
-              value={f.categoria_id}
-              onChange={(e) => set("categoria_id", e.target.value)}
-              required
-            >
-              <option value="">Escolher…</option>
-              {qo.data?.categorias.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nome}
-                </option>
-              ))}
-            </select>
+              valor={f.categoria_id}
+              opcoes={op.dados?.categorias ?? []}
+              aoEscolher={(v) => set("categoria_id", v)}
+              aoCriar={op.criarCategoria}
+              rotuloCriar="Adicionar categoria"
+              placeholder="Buscar ou criar categoria…"
+            />
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Vencimento" htmlFor="ct-venc">
@@ -452,25 +675,29 @@ function DialogoConta({ inicial, fechar }: { inicial: Formulario; fechar: () => 
               />
             </Field>
             <Field label="Centro de custo" htmlFor="ct-centro" hint="Opcional.">
-              <select
+              <ComboSelect
                 id="ct-centro"
-                className={SELECT}
-                value={f.centro_custo_id}
-                onChange={(e) => set("centro_custo_id", e.target.value)}
-                disabled={!qo.data || qo.data.centros.length === 0}
-              >
-                <option value="">Nenhum</option>
-                {qo.data?.centros.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.rotulo}
-                  </option>
-                ))}
-              </select>
+                valor={f.centro_custo_id}
+                opcoes={(op.dados?.centros ?? []).map((c) => ({ id: c.id, nome: c.rotulo }))}
+                aoEscolher={(v) => set("centro_custo_id", v)}
+                aoCriar={op.criarCentro}
+                rotuloCriar="Adicionar centro"
+                placeholder="Nenhum"
+                limpavel
+              />
             </Field>
           </div>
         </form>
-        <DialogFooter>
-          <Button variant="outline" onClick={fechar} disabled={m.isPending}>
+        <DialogFooter className="items-center">
+          {alterado && (
+            <span className="mr-auto text-xs text-amber-600">Alterações não salvas</span>
+          )}
+          {nova && alterado && (
+            <Button type="button" variant="ghost" onClick={descartar} disabled={m.isPending}>
+              Limpar
+            </Button>
+          )}
+          <Button variant="outline" onClick={tentarFechar} disabled={m.isPending}>
             Cancelar
           </Button>
           <Button type="submit" form="form-conta" disabled={m.isPending}>
