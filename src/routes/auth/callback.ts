@@ -17,7 +17,8 @@ import {
   registrarAcesso,
 } from "@/lib/server/sessao.server";
 
-type SituacaoEntrada = "ok" | "nao_cadastrado" | "outra_conta" | "inativo" | "sem_perfil";
+type SituacaoEntrada =
+  "ok" | "nao_cadastrado" | "outra_conta" | "inativo" | "sem_perfil" | "acesso_encerrado";
 
 export const Route = createFileRoute("/auth/callback")({
   server: {

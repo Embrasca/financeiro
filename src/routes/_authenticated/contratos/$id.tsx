@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { Field } from "@/components/campos";
 import { DialogoBaixa } from "@/components/dialogo-baixa";
 import { Carregando, ErroCarregamento } from "@/components/estados";
+import { AcessoExternoAba } from "@/components/acesso-externo-aba";
 import { LogoClicavel } from "@/components/parceiro-extras";
 import { InputDinheiro } from "@/components/input-dinheiro";
 import { KpiCard } from "@/components/kpi-card";
@@ -191,6 +192,9 @@ function PaginaContrato() {
           </TabsTrigger>
           <TabsTrigger value="custos">Custos</TabsTrigger>
           <TabsTrigger value="documentos">Documentos</TabsTrigger>
+          {pode("acesso_externo.gerenciar") && (
+            <TabsTrigger value="externo">Acesso externo</TabsTrigger>
+          )}
         </TabsList>
         <TabsContent value="resumo" className="space-y-6">
           <Resumo d={d} />
@@ -205,6 +209,11 @@ function PaginaContrato() {
         <TabsContent value="custos">
           <Custos d={d} editavel={editavel} />
         </TabsContent>
+        {pode("acesso_externo.gerenciar") && (
+          <TabsContent value="externo">
+            <AcessoExternoAba contratoId={d.contrato.id} />
+          </TabsContent>
+        )}
         <TabsContent value="documentos">
           <Anexo
             id={c.id}

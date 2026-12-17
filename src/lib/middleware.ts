@@ -38,3 +38,14 @@ export function comPerfil(acao: Acao) {
       return next();
     });
 }
+
+/** Rotas do acesso externo (convidado de um contrato): só quem tem a sessão "externo". */
+export const comExterno = createMiddleware({ type: "function" })
+  .middleware([exigirSessao])
+  .server(async ({ next, context }) => {
+    if (!context.usuario.perfis.includes("externo")) {
+      const { semPermissao } = await import("@/lib/server/erros");
+      throw semPermissao();
+    }
+    return next();
+  });

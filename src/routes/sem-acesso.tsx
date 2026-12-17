@@ -9,12 +9,14 @@ const MENSAGENS: Record<string, string> = {
   outra_conta:
     "O e-mail da sua conta já está ligado a outra conta Microsoft no Sistema Financeiro. Peça ao administrador para desvincular a conta antiga.",
   inativo: "O seu acesso ao Sistema Financeiro está desativado. Fale com o administrador.",
+  acesso_encerrado:
+    "Seu acesso externo a contratos foi encerrado ou venceu. Fale com a Embrasca para renovar.",
   sem_perfil:
     "Você está cadastrado, mas sem nenhum perfil (Financeiro, Aprovador, Contador ou TI). Peça ao administrador para definir o seu perfil.",
 };
 
 export const Route = createFileRoute("/sem-acesso")({
-  validateSearch: z.object({ motivo: z.string().max(20).optional() }),
+  validateSearch: z.object({ motivo: z.string().max(30).optional() }),
   head: () => ({ meta: [{ title: "Sem acesso — Embrasca Financeiro" }] }),
   component: SemAcesso,
 });
