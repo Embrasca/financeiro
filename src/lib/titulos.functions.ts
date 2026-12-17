@@ -391,3 +391,71 @@ export const historicoTitulo = createServerFn({ method: "GET" })
       return rows;
     }),
   );
+
+/* ---------- Painel: resumo e fila de pendências ---------- */
+
+export interface PendenciasPainel {
+  a_pagar_7_dias: string;
+  qtd_a_pagar_7_dias: number;
+  vencidas_qtd: number;
+  vencidas_total: string;
+  vencidas: {
+    id: string;
+    parceiro: string;
+    descricao: string;
+    vencimento: string;
+    dias_atraso: number;
+    valor_bruto: string;
+    valor_a_definir: boolean;
+  }[];
+  a_definir_qtd: number;
+  sem_documento_qtd: number;
+  categorias_pendentes_qtd: number;
+}
+
+export const pendenciasPainel = createServerFn({ method: "GET" })
+  .middleware([comPerfil("financeiro.ler")])
+  .handler(async ({ context }) =>
+    context.banco(async (c): Promise<PendenciasPainel> => {
+      const resumo = await c.query<{
+        a_pagar: string;
+        qtd_a_pagar: string;
+        venc_qtd: string;
+        venc_total: string;
+        a_definir: string;
+      }>(
+        `SELECT
+           coalesce(sum(valor_bruto) FILTER (WHERE vencimento BETWEEN ${HOJE} AND ${HOJE} + 7), 0)::text AS a_pagar,
+           count(*) FILTER (WHERE vencimento BETWEEN ${HOJE} AND ${HOJE} + 7) AS qtd_a_pagar,
+           count(*) FILTER (WHERE vencimento < ${HOJE}) AS venc_qtd,
+           coalesce(sum(valor_bruto) FILTER (WHERE vencimento < ${HOJE}), 0)::text AS venc_total,
+           count(*) FILTER (WHERE valor_a_definir) AS a_definir
+         FROM titulos WHERE natureza = 'pagar' AND situacao = 'prevista'`,
+      );
+      const vencidas = await c.query<PendenciasPainel["vencidas"][number]>(
+        `SELECT t.id, p.razao_social AS parceiro, t.descricao, t.vencimento::text,
+                (${HOJE} - t.vencimento) AS dias_atraso, t.valor_bruto::text, t.valor_a_definir
+         FROM titulos t JOIN parceiros p ON p.id = t.parceiro_id
+         WHERE t.natureza = 'pagar' AND t.situacao = 'prevista' AND t.vencimento < ${HOJE}
+         ORDER BY t.vencimento LIMIT 5`,
+      );
+      const outros = await c.query<{ sem_doc: string; cat_pend: string }>(
+        `SELECT
+           (SELECT count(*) FROM parceiros p WHERE p.ativo AND p.cpf_cnpj IS NULL
+              AND EXISTS (SELECT 1 FROM titulos t WHERE t.parceiro_id = p.id AND t.situacao = 'prevista')) AS sem_doc,
+           (SELECT count(*) FROM categorias k WHERE k.ativa AND k.conta_contabil_id IS NULL
+              AND EXISTS (SELECT 1 FROM titulos t WHERE t.categoria_id = k.id AND t.situacao = 'prevista')) AS cat_pend`,
+      );
+      const r = resumo.rows[0]!;
+      return {
+        a_pagar_7_dias: r.a_pagar,
+        qtd_a_pagar_7_dias: Number(r.qtd_a_pagar),
+        vencidas_qtd: Number(r.venc_qtd),
+        vencidas_total: r.venc_total,
+        vencidas: vencidas.rows,
+        a_definir_qtd: Number(r.a_definir),
+        sem_documento_qtd: Number(outros.rows[0]!.sem_doc),
+        categorias_pendentes_qtd: Number(outros.rows[0]!.cat_pend),
+      };
+    }),
+  );

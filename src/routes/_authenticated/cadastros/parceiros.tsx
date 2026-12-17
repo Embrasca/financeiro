@@ -1,8 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Building2, Pencil, Plus, Search, ShieldAlert } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/campos";
 import { CabecalhoPagina, Carregando, ErroCarregamento, Vazio } from "@/components/estados";
@@ -36,6 +36,10 @@ import { useUsuario } from "@/lib/usuario";
 
 export const Route = createFileRoute("/_authenticated/cadastros/parceiros")({
   beforeLoad: exigirAcao("financeiro.ler"),
+  validateSearch: (b: Record<string, unknown>): { acao?: "novo"; filtro?: "sem_documento" } => ({
+    ...(b.acao === "novo" ? { acao: "novo" as const } : {}),
+    ...(b.filtro === "sem_documento" ? { filtro: "sem_documento" as const } : {}),
+  }),
   head: () => ({ meta: [{ title: "Clientes e fornecedores — Embrasca Financeiro" }] }),
   component: Parceiros,
 });
@@ -97,9 +101,18 @@ function Parceiros() {
   const { pode, id: meuId } = useUsuario();
   const editavel = pode("parceiros.editar");
   const confirma = pode("dados_bancarios.confirmar");
-  const [filtro, setFiltro] = useState<Filtro>("todos");
+  const busca0 = Route.useSearch();
+  const navegar = useNavigate();
+  const [filtro, setFiltro] = useState<Filtro>(busca0.filtro ?? "todos");
   const [busca, setBusca] = useState("");
-  const [editando, setEditando] = useState<Formulario | null>(null);
+  const [editando, setEditando] = useState<Formulario | null>(() =>
+    busca0.acao === "novo" && editavel ? { ...VAZIO } : null,
+  );
+  useEffect(() => {
+    // Atalhos do Painel: abrem o cadastro novo ou o filtro pedido e limpam o endereço.
+    if (!busca0.acao && !busca0.filtro) return;
+    void navegar({ to: "/cadastros/parceiros", search: {}, replace: true });
+  }, [busca0.acao, busca0.filtro, navegar]);
 
   const todos = q.data ?? [];
   const termo = busca.trim().toLowerCase();

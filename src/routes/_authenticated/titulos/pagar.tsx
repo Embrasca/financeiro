@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -15,7 +15,7 @@ import {
   Receipt,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/campos";
 import { CabecalhoPagina, Carregando, ErroCarregamento, Vazio } from "@/components/estados";
@@ -58,6 +58,8 @@ import { useUsuario } from "@/lib/usuario";
 
 export const Route = createFileRoute("/_authenticated/titulos/pagar")({
   beforeLoad: exigirAcao("financeiro.ler"),
+  validateSearch: (b: Record<string, unknown>): { acao?: "nova" | "importar" } =>
+    b.acao === "nova" || b.acao === "importar" ? { acao: b.acao } : {},
   head: () => ({ meta: [{ title: "Contas a pagar — Embrasca Financeiro" }] }),
   component: ContasAPagar,
 });
@@ -204,9 +206,17 @@ function ContasAPagar() {
   const { competencia } = useCompetencia();
   const [filtro, setFiltro] = useState<Filtro>("abertas");
   const [todosOsMeses, setTodosOsMeses] = useState(false);
-  const [editando, setEditando] = useState<Formulario | null>(null);
+  // Atalhos do Painel (?acao=nova|importar) abrem a janela pedida já na entrada da tela.
+  const { acao } = Route.useSearch();
+  const navegar = useNavigate();
+  const [editando, setEditando] = useState<Formulario | null>(() =>
+    acao === "nova" && editavel ? { ...VAZIO } : null,
+  );
   const [cancelando, setCancelando] = useState<Titulo | null>(null);
-  const [importando, setImportando] = useState(false);
+  const [importando, setImportando] = useState(acao === "importar" && editavel);
+  useEffect(() => {
+    if (acao) void navegar({ to: "/titulos/pagar", search: {}, replace: true });
+  }, [acao, navegar]);
   const op = useOpcoes();
   const salvarFn = useServerFn(salvarTituloPagar);
   const qc = useQueryClient();

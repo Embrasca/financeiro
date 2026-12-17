@@ -8,6 +8,13 @@ import {
   HardDrive,
   Landmark,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { FileUp, HelpCircle, Plus, UserPlus } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { deBanco, formatar } from "@/lib/dominio/dinheiro";
+import { formatarData } from "@/lib/dominio/formatos";
+import { pendenciasPainel } from "@/lib/titulos.functions";
 import { KpiCard } from "@/components/kpi-card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -39,6 +46,9 @@ function Painel() {
   const usuario = useUsuario();
   const { competencia, situacao } = useCompetencia();
   const { ano, mes } = partesCompetencia(competencia);
+  const ler = useServerFn(pendenciasPainel);
+  const pend = useQuery({ queryKey: ["titulos", "painel"], queryFn: () => ler() }).data;
+  const editaContas = usuario.pode("titulos.editar");
   const perfis = usuario.perfis
     .filter((p): p is Perfil => p in ROTULO_PERFIL)
     .map((p) => ROTULO_PERFIL[p]);
@@ -99,8 +109,12 @@ function Painel() {
         />
         <KpiCard
           label="A pagar em 7 dias"
-          value="—"
-          caption="Disponível na Fase 2"
+          value={pend ? formatar(deBanco(pend.a_pagar_7_dias)) : "—"}
+          caption={
+            pend
+              ? `${pend.qtd_a_pagar_7_dias} ${pend.qtd_a_pagar_7_dias === 1 ? "conta a vencer" : "contas a vencer"}`
+              : "Carregando…"
+          }
           icon={ArrowUpRight}
           accent="warning"
         />
@@ -113,12 +127,117 @@ function Painel() {
         />
         <KpiCard
           label="Pendências"
-          value="—"
-          caption="Sem comprovante, não conciliadas, aprovações"
+          value={
+            pend
+              ? String(
+                  pend.vencidas_qtd +
+                    pend.a_definir_qtd +
+                    pend.sem_documento_qtd +
+                    pend.categorias_pendentes_qtd,
+                )
+              : "—"
+          }
+          caption="Vencidas, sem valor, sem CPF/CNPJ ou sem conta contábil"
           icon={AlertTriangle}
           accent="info"
         />
       </section>
+
+      {editaContas && (
+        <section className="grid gap-3 sm:grid-cols-3">
+          <Button asChild size="lg" className="h-auto justify-start gap-3 py-4">
+            <Link to="/titulos/pagar" search={{ acao: "nova" }}>
+              <Plus className="size-5" /> Nova conta a pagar
+            </Link>
+          </Button>
+          <Button asChild size="lg" variant="outline" className="h-auto justify-start gap-3 py-4">
+            <Link to="/titulos/pagar" search={{ acao: "importar" }}>
+              <FileUp className="size-5" /> Importar planilha
+            </Link>
+          </Button>
+          <Button asChild size="lg" variant="outline" className="h-auto justify-start gap-3 py-4">
+            <Link to="/cadastros/parceiros" search={{ acao: "novo" }}>
+              <UserPlus className="size-5" /> Novo cliente ou fornecedor
+            </Link>
+          </Button>
+        </section>
+      )}
+
+      {pend && (
+        <section className="rounded-2xl border border-border bg-card shadow-soft p-6">
+          <h2 className="font-display font-semibold text-lg">O que precisa de atenção</h2>
+          {pend.vencidas_qtd +
+            pend.a_definir_qtd +
+            pend.sem_documento_qtd +
+            pend.categorias_pendentes_qtd ===
+          0 ? (
+            <p className="mt-2 text-sm text-muted-foreground">Nada pendente. Tudo em dia.</p>
+          ) : (
+            <div className="mt-3 space-y-4">
+              {pend.vencidas_qtd > 0 && (
+                <div>
+                  <div className="flex items-center gap-2 text-sm font-medium">
+                    <AlertTriangle className="size-4 text-destructive" />
+                    {pend.vencidas_qtd}{" "}
+                    {pend.vencidas_qtd === 1 ? "conta vencida" : "contas vencidas"} ·{" "}
+                    {formatar(deBanco(pend.vencidas_total))}
+                  </div>
+                  <ul className="mt-2 divide-y text-sm">
+                    {pend.vencidas.map((v) => (
+                      <li key={v.id} className="flex items-center justify-between gap-3 py-1.5">
+                        <span className="truncate">
+                          {v.parceiro} ·{" "}
+                          <span className="text-muted-foreground">{v.descricao}</span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-2">
+                          <span className="text-xs text-muted-foreground">
+                            {formatarData(v.vencimento)}
+                          </span>
+                          <Badge variant="perigo">{v.dias_atraso}d</Badge>
+                          <span className="num w-24 text-right">
+                            {v.valor_a_definir ? "a definir" : formatar(deBanco(v.valor_bruto))}
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <Button asChild variant="link" className="px-0">
+                    <Link to="/titulos/pagar">Ver contas a pagar</Link>
+                  </Button>
+                </div>
+              )}
+              {pend.a_definir_qtd > 0 && (
+                <div className="flex items-center gap-2 text-sm">
+                  <HelpCircle className="size-4 text-amber-600" />
+                  {pend.a_definir_qtd} {pend.a_definir_qtd === 1 ? "conta está" : "contas estão"}{" "}
+                  com valor a definir.
+                </div>
+              )}
+              {pend.sem_documento_qtd > 0 && (
+                <div className="flex items-center gap-2 text-sm">
+                  <HelpCircle className="size-4 text-amber-600" />
+                  {pend.sem_documento_qtd}{" "}
+                  {pend.sem_documento_qtd === 1 ? "fornecedor" : "fornecedores"} com contas em
+                  aberto e sem CPF/CNPJ.
+                  <Button asChild variant="link" className="h-auto p-0">
+                    <Link to="/cadastros/parceiros" search={{ filtro: "sem_documento" }}>
+                      Completar
+                    </Link>
+                  </Button>
+                </div>
+              )}
+              {pend.categorias_pendentes_qtd > 0 && (
+                <div className="flex items-center gap-2 text-sm">
+                  <HelpCircle className="size-4 text-amber-600" />
+                  {pend.categorias_pendentes_qtd}{" "}
+                  {pend.categorias_pendentes_qtd === 1 ? "categoria" : "categorias"} em uso sem
+                  conta contábil (o contador indica em Categorias).
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="rounded-2xl border border-border bg-card shadow-soft p-6 flex items-start gap-4">
         <div className="size-10 rounded-lg bg-primary/10 text-primary grid place-items-center shrink-0">
