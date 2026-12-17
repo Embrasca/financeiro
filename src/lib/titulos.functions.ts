@@ -98,8 +98,10 @@ export const opcoesTituloPagar = createServerFn({ method: "GET" })
          WHERE ct.situacao <> 'encerrado' ORDER BY lower(ct.nome)`,
       );
       const cu = await c.query<{ id: string; contrato_id: string; nome: string }>(
-        `SELECT id, contrato_id, descricao AS nome FROM contrato_custos
-         WHERE ativo AND NOT rateio ORDER BY lower(descricao)`,
+        `SELECT k.id, k.contrato_id,
+                k.descricao || coalesce(' · ' || ad.numero || 'º aditivo', '') AS nome
+         FROM contrato_custos k LEFT JOIN contrato_aditivos ad ON ad.id = k.aditivo_id
+         WHERE k.ativo AND NOT k.rateio ORDER BY lower(k.descricao)`,
       );
       const contratos = ct.rows.map((x) => ({
         ...x,

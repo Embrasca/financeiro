@@ -181,6 +181,9 @@ export interface Rubrica {
   valor_previsto: string;
   rateio: boolean;
   ativo: boolean;
+  /** Aditivo a que a rubrica pertence (nulo = contrato original). */
+  aditivo_id: string | null;
+  aditivo_numero: number | null;
   /** Pago + (rateio: o próprio valor) e ainda a pagar, em reais (texto do banco). */
   realizado: string;
   a_pagar: string;
@@ -204,7 +207,9 @@ export interface DetalheContrato {
     cliente: string;
     nome: string;
     numero: string | null;
+    /** Valor atual (original + aditivos assinados). */
     valor_total: string;
+    valor_original: string;
     inicio: string;
     fim: string | null;
     situacao: SituacaoContrato;
@@ -243,7 +248,7 @@ export const detalheContrato = createServerFn({ method: "GET" })
     context.banco(async (db): Promise<DetalheContrato> => {
       const ct = await db.query<DetalheContrato["contrato"]>(
         `SELECT c.id, c.parceiro_id, p.razao_social AS cliente, c.nome, c.numero, c.valor_total::text,
-                c.inicio::text, c.fim::text, c.situacao::text AS situacao, c.observacao
+                c.valor_original::text, c.inicio::text, c.fim::text, c.situacao::text AS situacao, c.observacao
          FROM contratos c JOIN parceiros p ON p.id = c.parceiro_id WHERE c.id = $1`,
         [data.id],
       );
@@ -290,24 +295,16 @@ export const detalheContrato = createServerFn({ method: "GET" })
          WHERE ad.contrato_id = $1 ORDER BY a.criado_em`,
         [data.id],
       );
-      const original = await db.query<{ total: string }>(
-        `SELECT coalesce(sum(coalesce(
-                  (SELECT a.valor_anterior FROM contrato_aditivo_ajustes a
-                   JOIN contrato_aditivos ad ON ad.id = a.aditivo_id
-                   WHERE a.item_id = i.id AND a.ativo AND ad.situacao = 'assinado'
-                     AND a.valor_anterior IS NOT NULL
-                   ORDER BY ad.numero LIMIT 1), i.valor)), 0)::text AS total
-         FROM contrato_itens i WHERE i.contrato_id = $1 AND i.ativo AND i.aditivo_id IS NULL`,
-        [data.id],
-      );
       const rubricas = await db.query<Rubrica>(
         `SELECT k.id, k.tipo::text AS tipo, k.descricao, k.valor_previsto::text, k.rateio, k.ativo,
+                k.aditivo_id, kad.numero AS aditivo_numero,
                 (CASE WHEN k.rateio THEN k.valor_previsto
                       ELSE coalesce((SELECT sum(b.valor_total) FROM titulos t JOIN baixas b ON b.titulo_id = t.id
                                      WHERE t.contrato_custo_id = k.id), 0) END)::text AS realizado,
                 coalesce((SELECT sum(t.valor_bruto) FROM titulos t
                           WHERE t.contrato_custo_id = k.id AND t.situacao = 'prevista'), 0)::text AS a_pagar
-         FROM contrato_custos k WHERE k.contrato_id = $1 ORDER BY k.ativo DESC, k.criado_em`,
+         FROM contrato_custos k LEFT JOIN contrato_aditivos kad ON kad.id = k.aditivo_id
+         WHERE k.contrato_id = $1 ORDER BY k.ativo DESC, k.criado_em`,
         [data.id],
       );
       const custos = await db.query<CustoConta>(
@@ -366,8 +363,8 @@ export const detalheContrato = createServerFn({ method: "GET" })
         custos: custos.rows,
         resumo: {
           valor_contrato,
-          valor_original: deBanco(original.rows[0]!.total),
-          valor_aditivos: valor_contrato - deBanco(original.rows[0]!.total),
+          valor_original: deBanco(ct.rows[0].valor_original),
+          valor_aditivos: valor_contrato - deBanco(ct.rows[0].valor_original),
           nao_faturado: porSituacao("nao_faturado"),
           faturado: porSituacao("faturado"),
           pago: porSituacao("pago"),
@@ -437,7 +434,7 @@ export const salvarContrato = createServerFn({ method: "POST" })
     return context.banco(async (db) => {
       if (data.id) {
         const r = await db.query(
-          `UPDATE contratos SET parceiro_id=$1, nome=$2, numero=$3, valor_total=$4, inicio=$5,
+          `UPDATE contratos SET parceiro_id=$1, nome=$2, numero=$3, valor_original=$4, inicio=$5,
                   fim=$6, situacao=$7, observacao=$8 WHERE id = $9`,
           [
             data.parceiro_id,
@@ -452,11 +449,12 @@ export const salvarContrato = createServerFn({ method: "POST" })
           ],
         );
         if (!r.rowCount) throw naoEncontrado();
+        await sincronizarValor(db, data.id);
         return { id: data.id };
       }
       const { rows } = await db.query<{ id: string }>(
-        `INSERT INTO contratos (parceiro_id, nome, numero, valor_total, inicio, fim, situacao, observacao)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+        `INSERT INTO contratos (parceiro_id, nome, numero, valor_total, valor_original, inicio, fim, situacao, observacao)
+         VALUES ($1,$2,$3,$4,$4,$5,$6,$7,$8) RETURNING id`,
         [
           data.parceiro_id,
           data.nome,
@@ -535,6 +533,8 @@ export const salvarRubrica = createServerFn({ method: "POST" })
           }),
         rateio: z.boolean(),
         ativo: z.boolean().default(true),
+        /** Só ao criar: rubrica de custo que pertence a um aditivo. */
+        aditivo_id: uuid.optional(),
       })
       .parse(d),
   )
@@ -543,9 +543,9 @@ export const salvarRubrica = createServerFn({ method: "POST" })
       const v = [data.tipo, data.descricao, data.valor_previsto, data.rateio, data.ativo];
       if (!data.id) {
         const { rows } = await db.query<{ id: string }>(
-          `INSERT INTO contrato_custos (tipo, descricao, valor_previsto, rateio, ativo, contrato_id)
-           VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
-          [...v, data.contrato_id],
+          `INSERT INTO contrato_custos (tipo, descricao, valor_previsto, rateio, ativo, contrato_id, aditivo_id)
+           VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+          [...v, data.contrato_id, data.aditivo_id ?? null],
         );
         return { id: rows[0]!.id };
       }
@@ -561,17 +561,9 @@ export const salvarRubrica = createServerFn({ method: "POST" })
 
 /* ------------------------- itens e faturamento ------------------------- */
 
-/** O valor do contrato acompanha a soma dos itens ativos (quando há itens). */
+/** Valor atual = valor original + efeito dos aditivos assinados (função do banco; nunca apaga o original). */
 async function sincronizarValor(db: Cliente, contratoId: string) {
-  await db.query(
-    `UPDATE contratos SET valor_total = s.total
-     FROM (SELECT sum(i.valor) AS total FROM contrato_itens i
-           LEFT JOIN contrato_aditivos ad ON ad.id = i.aditivo_id
-           WHERE i.contrato_id = $1 AND i.ativo
-             AND (i.aditivo_id IS NULL OR ad.situacao = 'assinado')) s
-     WHERE id = $1 AND s.total > 0`,
-    [contratoId],
-  );
+  await db.query("SELECT public.contrato_recalcular_valor($1)", [contratoId]);
 }
 
 /** Subproduto do contrato. Depois de faturado, o valor não muda (cancele a medição antes). */

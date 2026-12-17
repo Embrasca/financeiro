@@ -259,7 +259,15 @@ export function DialogoContrato({
               </Field>
             </div>
             <div className="grid grid-cols-3 gap-3">
-              <Field label="Valor total (R$)" htmlFor="ct-valor" hint="Valor cheio do contrato.">
+              <Field
+                label={editando ? "Valor original (R$)" : "Valor do contrato (R$)"}
+                htmlFor="ct-valor"
+                hint={
+                  editando
+                    ? "Como foi assinado. Os aditivos somam por cima, sem apagar este valor."
+                    : "Valor cheio do contrato."
+                }
+              >
                 <InputDinheiro
                   id="ct-valor"
                   valor={f.valor_total}

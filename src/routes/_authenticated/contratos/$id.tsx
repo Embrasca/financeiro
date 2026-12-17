@@ -107,7 +107,7 @@ function PaginaContrato() {
     parceiro_id: c.parceiro_id,
     nome: c.nome,
     numero: c.numero ?? "",
-    valor_total: paraCampo(c.valor_total),
+    valor_total: paraCampo(c.valor_original),
     inicio: c.inicio,
     fim: c.fim ?? "",
     situacao: c.situacao,
@@ -403,6 +403,25 @@ function ItensEFaturamento({ d, editavel }: { d: DetalheContrato; editavel: bool
             </div>
           )}
         </div>
+        {(() => {
+          const soOriginais = d.itens
+            .filter((i) => i.ativo && i.aditivo_id === null)
+            .reduce((a, i) => a + deBanco(i.valor), 0);
+          if (soOriginais === 0) return null;
+          const dif = d.resumo.valor_original - soOriginais;
+          return (
+            <p className="text-xs text-muted-foreground">
+              Itens do contrato original: {formatar(soOriginais)} de{" "}
+              {formatar(d.resumo.valor_original)}
+              {dif > 0
+                ? ` (faltam ${formatar(dif)} para detalhar)`
+                : dif < 0
+                  ? ` (passam ${formatar(-dif)} do valor)`
+                  : " (tudo detalhado)"}
+              .
+            </p>
+          );
+        })()}
         {d.itens.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             Nenhum item ainda. Cadastre as entregas do contrato (ex.: “Diagnóstico”, “Plano de
@@ -928,6 +947,7 @@ function Custos({ d, editavel }: { d: DetalheContrato; editavel: boolean }) {
               <tr className="border-b border-border">
                 <th className="text-left p-2">Rubrica</th>
                 <th className="text-left p-2">Tipo</th>
+                <th className="text-left p-2">Origem</th>
                 <th className="text-right p-2">Previsto</th>
                 <th className="text-right p-2">Realizado</th>
                 <th className="text-right p-2">A pagar</th>
@@ -946,6 +966,9 @@ function Custos({ d, editavel }: { d: DetalheContrato; editavel: boolean }) {
                     {!r.ativo && <span className="text-xs text-muted-foreground"> · inativa</span>}
                   </td>
                   <td className="p-2">{ROTULO_TIPO_CUSTO[r.tipo]}</td>
+                  <td className="p-2 text-muted-foreground">
+                    {r.aditivo_numero ? `${r.aditivo_numero}º aditivo` : "Contrato original"}
+                  </td>
                   <td className="p-2 text-right num">{formatar(deBanco(r.valor_previsto))}</td>
                   <td className="p-2 text-right num">{formatar(deBanco(r.realizado))}</td>
                   <td className="p-2 text-right num">{formatar(deBanco(r.a_pagar))}</td>
@@ -1010,10 +1033,13 @@ function Custos({ d, editavel }: { d: DetalheContrato; editavel: boolean }) {
 function DialogoRubrica({
   contratoId,
   inicial,
+  aditivoId,
   fechar,
 }: {
   contratoId: string;
   inicial: Partial<Rubrica>;
+  /** Rubrica nova que pertence a este aditivo. */
+  aditivoId?: string;
   fechar: () => void;
 }) {
   const salvar = useServerFn(salvarRubrica);
@@ -1026,7 +1052,8 @@ function DialogoRubrica({
     ativo: inicial.ativo ?? true,
   });
   const m = useMutation({
-    mutationFn: () => salvar({ data: { id: inicial.id, contrato_id: contratoId, ...f } }),
+    mutationFn: () =>
+      salvar({ data: { id: inicial.id, contrato_id: contratoId, aditivo_id: aditivoId, ...f } }),
     onSuccess: async () => {
       toast.success("Rubrica salva.");
       await qc.invalidateQueries({ queryKey: ["contrato", contratoId] });
@@ -1289,6 +1316,8 @@ function CartaoAditivo({
   const [item, setItem] = useState<Partial<Item> | null>(null);
   const [ajuste, setAjuste] = useState<Partial<Ajuste> | null>(null);
   const [assinar, setAssinar] = useState(false);
+  const [rubrica, setRubrica] = useState<Partial<Rubrica> | null>(null);
+  const custos = d.rubricas.filter((r) => r.aditivo_id === ad.id);
   const novos = d.itens.filter((i) => i.aditivo_id === ad.id);
   const ajustes = ad.ajustes.filter((a) => a.ativo);
   return (
@@ -1396,6 +1425,62 @@ function CartaoAditivo({
             })}
           </ul>
         </div>
+      )}
+      <div>
+        <div className="flex items-center justify-between">
+          <h4 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">
+            Custos deste aditivo
+          </h4>
+          {editavel && (
+            <div className="flex gap-1">
+              <Button size="sm" variant="ghost" onClick={() => setRubrica({})}>
+                <Plus className="size-4 mr-1" /> Rubrica de custo
+              </Button>
+              <Button asChild size="sm" variant="ghost">
+                <Link to="/titulos/pagar" search={{ acao: "nova", contrato: d.contrato.id }}>
+                  <Plus className="size-4 mr-1" /> Novo custo
+                </Link>
+              </Button>
+            </div>
+          )}
+        </div>
+        {custos.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Nenhum custo previsto para este aditivo. Cadastre uma rubrica (prestador, software,
+            overhead…) e, ao lançar a conta a pagar, escolha a rubrica “· {ad.numero}º aditivo”.
+          </p>
+        ) : (
+          <ul className="text-sm space-y-1">
+            {custos.map((r) => (
+              <li key={r.id} className={`flex items-center gap-2 ${r.ativo ? "" : "opacity-50"}`}>
+                <span className="flex-1">
+                  {r.descricao}
+                  <span className="text-xs text-muted-foreground">
+                    {" "}
+                    · {ROTULO_TIPO_CUSTO[r.tipo]}
+                  </span>
+                </span>
+                <span className="num text-muted-foreground">
+                  previsto {formatar(deBanco(r.valor_previsto))}
+                </span>
+                <span className="num">realizado {formatar(deBanco(r.realizado))}</span>
+                {editavel && (
+                  <Button size="sm" variant="ghost" onClick={() => setRubrica(r)}>
+                    <Pencil className="size-4" />
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {rubrica && (
+        <DialogoRubrica
+          contratoId={d.contrato.id}
+          aditivoId={ad.id}
+          inicial={rubrica}
+          fechar={() => setRubrica(null)}
+        />
       )}
       {novos.length === 0 && ajustes.length === 0 && !ad.novo_fim && (
         <p className="text-sm text-muted-foreground">
