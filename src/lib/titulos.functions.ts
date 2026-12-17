@@ -7,6 +7,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { deTexto, paraBanco } from "@/lib/dominio/dinheiro";
 import { normalizarNome, sugerirCategoria } from "@/lib/dominio/importacao-contas";
+import { interpretarDocumento } from "@/lib/dominio/parceiro";
 import { comPerfil } from "@/lib/middleware";
 import { ErroApp, naoEncontrado } from "@/lib/server/erros";
 
@@ -318,44 +319,37 @@ const nomeRapido = z.object({
   nome: z.string().trim().min(2, "Digite ao menos 2 letras.").max(120),
 });
 
-/** Fornecedor novo só com o nome (CPF/CNPJ completa depois). Reaproveita um de nome igual. */
+/** Fornecedor novo com o essencial (nome, tipo e, se tiver, CPF/CNPJ). Reaproveita um já cadastrado. */
 export const criarFornecedorRapido = createServerFn({ method: "POST" })
   .middleware([comPerfil("parceiros.editar")])
-  .validator((d: unknown) => nomeRapido.parse(d))
-  .handler(async ({ data, context }) =>
-    context.banco(async (c) => {
+  .validator((d: unknown) =>
+    z
+      .object({
+        nome: z.string().trim().min(2, "Digite ao menos 2 letras.").max(120),
+        tipo: z.enum(["empresa", "pessoa"]).default("empresa"),
+        documento: z.string().trim().max(30).default(""),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const doc = interpretarDocumento(data.tipo, data.documento);
+    return context.banco(async (c) => {
       const existente = await c.query<{ id: string; razao_social: string }>(
-        "SELECT id, razao_social FROM parceiros WHERE lower(trim(razao_social)) = lower($1) LIMIT 1",
-        [data.nome],
+        `SELECT id, razao_social FROM parceiros
+         WHERE lower(trim(razao_social)) = lower($1) OR ($2::text IS NOT NULL AND cpf_cnpj = $2)
+         LIMIT 1`,
+        [data.nome, doc.cpf_cnpj],
       );
       if (existente.rows[0])
         return { id: existente.rows[0].id, nome: existente.rows[0].razao_social, existia: true };
       const { rows } = await c.query<{ id: string }>(
-        "INSERT INTO parceiros (razao_social, papel) VALUES ($1, 'fornecedor') RETURNING id",
-        [data.nome],
+        `INSERT INTO parceiros (razao_social, papel, cpf_cnpj, tipo_pessoa, mei)
+         VALUES ($1, 'fornecedor', $2, $3, $4) RETURNING id`,
+        [data.nome, doc.cpf_cnpj, doc.tipo_pessoa, doc.mei],
       );
       return { id: rows[0]!.id, nome: data.nome, existia: false };
-    }),
-  );
-
-/** Categoria nova de despesa, pendente de conta contábil (o contador indica depois). */
-export const criarCategoriaRapida = createServerFn({ method: "POST" })
-  .middleware([comPerfil("categorias.editar")])
-  .validator((d: unknown) => nomeRapido.parse(d))
-  .handler(async ({ data, context }) =>
-    context.banco(async (c) => {
-      const existente = await c.query<{ id: string; nome: string }>(
-        "SELECT id, nome FROM categorias WHERE lower(nome) = lower($1) LIMIT 1",
-        [data.nome],
-      );
-      if (existente.rows[0]) return { ...existente.rows[0], existia: true };
-      const { rows } = await c.query<{ id: string }>(
-        "INSERT INTO categorias (nome, tipo) VALUES ($1, 'despesa') RETURNING id",
-        [data.nome],
-      );
-      return { id: rows[0]!.id, nome: data.nome, existia: false };
-    }),
-  );
+    });
+  });
 
 /** Centro de custo novo; o código (CC1, CC2…) é gerado sozinho. */
 export const criarCentroRapido = createServerFn({ method: "POST" })

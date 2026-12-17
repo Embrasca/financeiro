@@ -46,7 +46,6 @@ import { formatarData, formatarDataHora } from "@/lib/dominio/formatos";
 import { exigirAcao } from "@/lib/guarda-rota";
 import {
   cancelarTituloPagar,
-  criarCategoriaRapida,
   criarCentroRapido,
   criarFornecedorRapido,
   historicoTitulo,
@@ -156,10 +155,12 @@ function useOpcoes() {
   const opcoes = useServerFn(opcoesTituloPagar);
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["titulos-opcoes"], queryFn: () => opcoes() });
-  const novoFornecedor = useServerFn(criarFornecedorRapido);
-  const novaCategoria = useServerFn(criarCategoriaRapida);
   const novoCentro = useServerFn(criarCentroRapido);
   const recarregar = () => qc.invalidateQueries({ queryKey: ["titulos-opcoes"] });
+  const [pedido, setPedido] = useState<{
+    nome: string;
+    resolver: (id: string | null) => void;
+  } | null>(null);
   const tentar = async (fn: () => Promise<string>) => {
     try {
       return await fn();
@@ -170,28 +171,19 @@ function useOpcoes() {
   };
   return {
     dados: q.data,
+    /** Abre o mini-formulário; devolve o id do fornecedor criado (ou null se cancelou). */
     criarFornecedor: (nome: string) =>
-      tentar(async () => {
-        const r = await novoFornecedor({ data: { nome } });
-        await recarregar();
-        toast.success(
-          r.existia
-            ? `“${r.nome}” já existia: foi escolhido.`
-            : `Fornecedor “${r.nome}” cadastrado. Complete o CPF/CNPJ em Clientes e fornecedores.`,
-        );
-        return r.id;
-      }),
-    criarCategoria: (nome: string) =>
-      tentar(async () => {
-        const r = await novaCategoria({ data: { nome } });
-        await recarregar();
-        toast.success(
-          r.existia
-            ? `“${r.nome}” já existia: foi escolhida.`
-            : `Categoria “${r.nome}” criada, pendente de conta contábil.`,
-        );
-        return r.id;
-      }),
+      new Promise<string | null>((resolver) => setPedido({ nome, resolver })),
+    dialogoFornecedor: pedido ? (
+      <DialogoFornecedorRapido
+        nome={pedido.nome}
+        concluir={async (id) => {
+          if (id) await recarregar();
+          pedido.resolver(id);
+          setPedido(null);
+        }}
+      />
+    ) : null,
     criarCentro: (nome: string) =>
       tentar(async () => {
         const r = await novoCentro({ data: { nome } });
@@ -546,8 +538,7 @@ function ContasAPagar() {
                           aoEscolher={(v) =>
                             v !== t.categoria_id && alterar(t, { categoria_id: v }, "Categoria")
                           }
-                          aoCriar={op.criarCategoria}
-                          rotuloCriar="Adicionar categoria"
+                          vazio="Categoria não encontrada. Peça ao contador ou à TI para cadastrar."
                           className="h-7 border-transparent bg-transparent px-1 hover:border-input"
                         />
                       ) : (
@@ -637,6 +628,7 @@ function ContasAPagar() {
       )}
 
       {editando && <DialogoConta inicial={editando} fechar={() => setEditando(null)} />}
+      {op.dialogoFornecedor}
       {pagando && <DialogoPagar titulo={pagando} fechar={() => setPagando(null)} />}
       {cancelando && <DialogoCancelar titulo={cancelando} fechar={() => setCancelando(null)} />}
       {importando && (
@@ -855,149 +847,151 @@ function DialogoConta({ inicial, fechar }: { inicial: Formulario; fechar: () => 
   };
 
   return (
-    <Dialog open onOpenChange={(aberto) => !aberto && tentarFechar()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{inicial.id ? "Editar conta a pagar" : "Nova conta a pagar"}</DialogTitle>
-          <DialogDescription>
-            Fornecedor, descrição, categoria, vencimento e valor são obrigatórios. A competência é o
-            mês do vencimento. Se o fornecedor ou a categoria não existir, digite o nome e use
-            “Adicionar novo”.
-          </DialogDescription>
-        </DialogHeader>
-        {recuperado && !alterado && (
-          <p className="text-xs text-muted-foreground">Rascunho anterior recuperado.</p>
-        )}
-        <form
-          id="form-conta"
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!f.parceiro_id || !f.categoria_id) {
-              toast.error("Escolha o fornecedor e a categoria.");
-              return;
-            }
-            m.mutate();
-          }}
-        >
-          <Field label="Fornecedor" htmlFor="ct-parceiro">
-            <ComboSelect
-              id="ct-parceiro"
-              valor={f.parceiro_id}
-              opcoes={op.dados?.parceiros ?? []}
-              aoEscolher={(v) => set("parceiro_id", v)}
-              aoCriar={async (nome) => {
-                const id = await op.criarFornecedor(nome);
-                return id;
-              }}
-              rotuloCriar="Adicionar fornecedor"
-              placeholder="Buscar ou cadastrar fornecedor… (ex.: Imobiliária Central)"
-            />
-          </Field>
-          <Field label="Descrição" htmlFor="ct-desc">
-            <Input
-              id="ct-desc"
-              placeholder="Ex.: Aluguel da sala, dezembro"
-              value={f.descricao}
-              onChange={(e) => set("descricao", e.target.value)}
-              required
-              minLength={2}
-              maxLength={200}
-            />
-          </Field>
-          <Field
-            label="Categoria"
-            htmlFor="ct-cat"
-            hint={
-              semConta
-                ? "Esta categoria ainda não tem conta contábil: a conta pode ser cadastrada, mas o lançamento contábil aguarda o contador."
-                : undefined
-            }
+    <>
+      {op.dialogoFornecedor}
+      <Dialog open onOpenChange={(aberto) => !aberto && tentarFechar()}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{inicial.id ? "Editar conta a pagar" : "Nova conta a pagar"}</DialogTitle>
+            <DialogDescription>
+              Fornecedor, descrição, categoria, vencimento e valor são obrigatórios. A competência é
+              o mês do vencimento. Se o fornecedor ou a categoria não existir, digite o nome e use
+              “Adicionar novo”.
+            </DialogDescription>
+          </DialogHeader>
+          {recuperado && !alterado && (
+            <p className="text-xs text-muted-foreground">Rascunho anterior recuperado.</p>
+          )}
+          <form
+            id="form-conta"
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!f.parceiro_id || !f.categoria_id) {
+                toast.error("Escolha o fornecedor e a categoria.");
+                return;
+              }
+              m.mutate();
+            }}
           >
-            <ComboSelect
-              id="ct-cat"
-              valor={f.categoria_id}
-              opcoes={op.dados?.categorias ?? []}
-              aoEscolher={(v) => set("categoria_id", v)}
-              aoCriar={op.criarCategoria}
-              rotuloCriar="Adicionar categoria"
-              placeholder="Buscar ou escolher categoria…"
-            />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Vencimento" htmlFor="ct-venc">
-              <Input
-                id="ct-venc"
-                type="date"
-                value={f.vencimento}
-                onChange={(e) => set("vencimento", e.target.value)}
-                required
-              />
-            </Field>
-            <Field label="Valor (R$)" htmlFor="ct-valor">
-              <InputDinheiro
-                id="ct-valor"
-                valor={f.valor_a_definir ? "" : f.valor}
-                placeholder={f.valor_a_definir ? "a definir" : "0,00"}
-                disabled={f.valor_a_definir}
-                aoMudar={(v) => set("valor", v)}
-                required={!f.valor_a_definir}
-              />
-            </Field>
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="size-4 accent-primary"
-              checked={f.valor_a_definir}
-              onChange={(e) => set("valor_a_definir", e.target.checked)}
-            />
-            Valor a definir (completo depois){" "}
-            <InfoTip>Use quando a conta existe mas o valor ainda não foi fechado.</InfoTip>
-          </label>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Nº do documento" htmlFor="ct-doc" hint="Opcional (nota, boleto).">
-              <Input
-                id="ct-doc"
-                placeholder="Ex.: NF 1234"
-                value={f.numero_documento}
-                onChange={(e) => set("numero_documento", e.target.value)}
-                maxLength={60}
-              />
-            </Field>
-            <Field label="Centro de custo" htmlFor="ct-centro" hint="Opcional.">
+            <Field label="Fornecedor" htmlFor="ct-parceiro">
               <ComboSelect
-                id="ct-centro"
-                valor={f.centro_custo_id}
-                opcoes={(op.dados?.centros ?? []).map((c) => ({ id: c.id, nome: c.rotulo }))}
-                aoEscolher={(v) => set("centro_custo_id", v)}
-                aoCriar={op.criarCentro}
-                rotuloCriar="Adicionar centro"
-                placeholder="Nenhum"
-                limpavel
+                id="ct-parceiro"
+                valor={f.parceiro_id}
+                opcoes={op.dados?.parceiros ?? []}
+                aoEscolher={(v) => set("parceiro_id", v)}
+                aoCriar={async (nome) => {
+                  const id = await op.criarFornecedor(nome);
+                  return id;
+                }}
+                rotuloCriar="Adicionar fornecedor"
+                placeholder="Buscar ou cadastrar fornecedor… (ex.: Imobiliária Central)"
               />
             </Field>
-          </div>
-        </form>
-        {inicial.id && <HistoricoConta id={inicial.id} />}
-        <DialogFooter className="items-center">
-          {alterado && (
-            <span className="mr-auto text-xs text-amber-600">Alterações não salvas</span>
-          )}
-          {nova && alterado && (
-            <Button type="button" variant="ghost" onClick={descartar} disabled={m.isPending}>
-              Limpar
+            <Field label="Descrição" htmlFor="ct-desc">
+              <Input
+                id="ct-desc"
+                placeholder="Ex.: Aluguel da sala, dezembro"
+                value={f.descricao}
+                onChange={(e) => set("descricao", e.target.value)}
+                required
+                minLength={2}
+                maxLength={200}
+              />
+            </Field>
+            <Field
+              label="Categoria"
+              htmlFor="ct-cat"
+              hint={
+                semConta
+                  ? "Esta categoria ainda não tem conta contábil: a conta pode ser cadastrada, mas o lançamento contábil aguarda o contador."
+                  : undefined
+              }
+            >
+              <ComboSelect
+                id="ct-cat"
+                valor={f.categoria_id}
+                opcoes={op.dados?.categorias ?? []}
+                aoEscolher={(v) => set("categoria_id", v)}
+                vazio="Categoria não encontrada. Peça ao contador ou à TI para cadastrar."
+                placeholder="Buscar ou escolher categoria…"
+              />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Vencimento" htmlFor="ct-venc">
+                <Input
+                  id="ct-venc"
+                  type="date"
+                  value={f.vencimento}
+                  onChange={(e) => set("vencimento", e.target.value)}
+                  required
+                />
+              </Field>
+              <Field label="Valor (R$)" htmlFor="ct-valor">
+                <InputDinheiro
+                  id="ct-valor"
+                  valor={f.valor_a_definir ? "" : f.valor}
+                  placeholder={f.valor_a_definir ? "a definir" : "0,00"}
+                  disabled={f.valor_a_definir}
+                  aoMudar={(v) => set("valor", v)}
+                  required={!f.valor_a_definir}
+                />
+              </Field>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="size-4 accent-primary"
+                checked={f.valor_a_definir}
+                onChange={(e) => set("valor_a_definir", e.target.checked)}
+              />
+              Valor a definir (completo depois){" "}
+              <InfoTip>Use quando a conta existe mas o valor ainda não foi fechado.</InfoTip>
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Nº do documento" htmlFor="ct-doc" hint="Opcional (nota, boleto).">
+                <Input
+                  id="ct-doc"
+                  placeholder="Ex.: NF 1234"
+                  value={f.numero_documento}
+                  onChange={(e) => set("numero_documento", e.target.value)}
+                  maxLength={60}
+                />
+              </Field>
+              <Field label="Centro de custo" htmlFor="ct-centro" hint="Opcional.">
+                <ComboSelect
+                  id="ct-centro"
+                  valor={f.centro_custo_id}
+                  opcoes={(op.dados?.centros ?? []).map((c) => ({ id: c.id, nome: c.rotulo }))}
+                  aoEscolher={(v) => set("centro_custo_id", v)}
+                  aoCriar={op.criarCentro}
+                  rotuloCriar="Adicionar centro"
+                  placeholder="Nenhum"
+                  limpavel
+                />
+              </Field>
+            </div>
+          </form>
+          {inicial.id && <HistoricoConta id={inicial.id} />}
+          <DialogFooter className="items-center">
+            {alterado && (
+              <span className="mr-auto text-xs text-amber-600">Alterações não salvas</span>
+            )}
+            {nova && alterado && (
+              <Button type="button" variant="ghost" onClick={descartar} disabled={m.isPending}>
+                Limpar
+              </Button>
+            )}
+            <Button variant="outline" onClick={tentarFechar} disabled={m.isPending}>
+              Cancelar
             </Button>
-          )}
-          <Button variant="outline" onClick={tentarFechar} disabled={m.isPending}>
-            Cancelar
-          </Button>
-          <Button type="submit" form="form-conta" disabled={m.isPending}>
-            Salvar
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            <Button type="submit" form="form-conta" disabled={m.isPending}>
+              Salvar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -1229,6 +1223,98 @@ function DialogoPagar({ titulo, fechar }: { titulo: Titulo; fechar: () => void }
           </Button>
           <Button type="submit" form="form-pagar" disabled={m.isPending || total <= 0}>
             {m.isPending ? "Registrando…" : "Registrar pagamento"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** "Adicionar fornecedor" dentro da conta: só o essencial; o resto se completa em Clientes e fornecedores. */
+function DialogoFornecedorRapido({
+  nome: nomeInicial,
+  concluir,
+}: {
+  nome: string;
+  concluir: (id: string | null) => void | Promise<void>;
+}) {
+  const criar = useServerFn(criarFornecedorRapido);
+  const [nome, setNome] = useState(nomeInicial);
+  const [tipo, setTipo] = useState<"empresa" | "pessoa">("empresa");
+  const [documento, setDocumento] = useState("");
+  const m = useMutation({
+    mutationFn: () => criar({ data: { nome, tipo, documento } }),
+    onSuccess: async (r) => {
+      toast.success(
+        r.existia
+          ? `“${r.nome}” já estava cadastrado: foi escolhido.`
+          : documento.trim()
+            ? `Fornecedor “${r.nome}” cadastrado.`
+            : `Fornecedor “${r.nome}” cadastrado sem CPF/CNPJ. Complete em Clientes e fornecedores.`,
+      );
+      await concluir(r.id);
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  return (
+    <Dialog open onOpenChange={(a) => !a && !m.isPending && void concluir(null)}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Novo fornecedor</DialogTitle>
+          <DialogDescription>
+            Só o essencial. Dados de contato e bancários ficam em Cadastros › Clientes e
+            fornecedores.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          id="form-forn-rapido"
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            m.mutate();
+          }}
+        >
+          <Field label="Nome ou razão social" htmlFor="fr-nome">
+            <Input
+              id="fr-nome"
+              value={nome}
+              onChange={(e) => setNome(e.target.value)}
+              required
+              minLength={2}
+              maxLength={120}
+            />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Tipo" htmlFor="fr-tipo" hint="MEI: escolha Pessoa e informe o CNPJ.">
+              <select
+                id="fr-tipo"
+                className={SELECT_CLASSE}
+                value={tipo}
+                onChange={(e) => setTipo(e.target.value as "empresa" | "pessoa")}
+              >
+                <option value="empresa">Empresa</option>
+                <option value="pessoa">Pessoa (CPF ou MEI)</option>
+              </select>
+            </Field>
+            <Field label="CPF ou CNPJ" htmlFor="fr-doc" hint="Pode deixar para depois.">
+              <Input
+                id="fr-doc"
+                inputMode="numeric"
+                placeholder="Ex.: 00.000.000/0001-00"
+                value={documento}
+                onChange={(e) => setDocumento(e.target.value)}
+                maxLength={30}
+              />
+            </Field>
+          </div>
+        </form>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => void concluir(null)} disabled={m.isPending}>
+            Cancelar
+          </Button>
+          <Button type="submit" form="form-forn-rapido" disabled={m.isPending}>
+            Cadastrar
           </Button>
         </DialogFooter>
       </DialogContent>
