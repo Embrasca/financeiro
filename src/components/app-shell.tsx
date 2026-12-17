@@ -17,6 +17,7 @@ import {
   LayoutDashboard,
   ListTree,
   LogOut,
+  UserRound,
   Menu,
   Receipt,
   ScrollText,
@@ -39,7 +40,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { iniciais } from "@/lib/dominio/formatos";
+import { AvatarUsuario } from "@/components/avatar-usuario";
+import { MeuPerfil, useMeuPerfil } from "@/components/meu-perfil";
 import { ADMINISTRADOR, ROTULO_PERFIL, type Acao, type Perfil } from "@/lib/perfis";
 import { useUsuario } from "@/lib/usuario";
 import { cn } from "@/lib/utils";
@@ -284,39 +286,50 @@ function BarraLateral({ aoNavegar }: { aoNavegar?: () => void }) {
 
 function MenuUsuario() {
   const usuario = useUsuario();
+  const perfil = useMeuPerfil().data;
+  const [perfilAberto, setPerfilAberto] = useState(false);
   const rotuloPerfis = [
     ...usuario.perfis.filter((p): p is Perfil => p in ROTULO_PERFIL).map((p) => ROTULO_PERFIL[p]),
     ...(usuario.perfis.includes(ADMINISTRADOR) ? ["Administrador"] : []),
   ].join(" · ");
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button className="flex items-center gap-3 rounded-md hover:bg-accent px-2 py-1.5">
-          <div className="hidden md:block text-right">
-            <div className="text-xs text-muted-foreground">{rotuloPerfis}</div>
-            <div className="text-sm font-medium">{usuario.nome}</div>
-          </div>
-          <div className="size-10 rounded-full bg-primary text-primary-foreground grid place-items-center font-display font-semibold">
-            {iniciais(usuario.nome)}
-          </div>
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuLabel className="font-normal">
-          <div className="text-sm font-semibold">{usuario.nome}</div>
-          <div className="text-xs text-muted-foreground truncate">{usuario.email}</div>
-          <div className="text-xs text-muted-foreground mt-1">Perfis: {rotuloPerfis}</div>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <form method="post" action="/auth/sair">
-          <DropdownMenuItem asChild>
-            <button type="submit" className="w-full">
-              <LogOut className="mr-2 size-4" /> Sair
-            </button>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button className="flex items-center gap-3 rounded-md hover:bg-accent px-2 py-1.5">
+            <div className="hidden md:block text-right">
+              <div className="text-xs text-muted-foreground">{rotuloPerfis}</div>
+              <div className="text-sm font-medium">{usuario.nome}</div>
+            </div>
+            <AvatarUsuario
+              nome={usuario.nome}
+              cor={perfil?.avatar_cor}
+              foto={perfil?.avatar_foto}
+            />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-64">
+          <DropdownMenuLabel className="font-normal">
+            <div className="text-sm font-semibold">{usuario.nome}</div>
+            <div className="text-xs text-muted-foreground truncate">{usuario.email}</div>
+            {perfil?.funcao && <div className="text-xs text-muted-foreground">{perfil.funcao}</div>}
+            <div className="text-xs text-muted-foreground mt-1">Perfis: {rotuloPerfis}</div>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => setPerfilAberto(true)}>
+            <UserRound className="mr-2 size-4" /> Meu perfil
           </DropdownMenuItem>
-        </form>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <form method="post" action="/auth/sair">
+            <DropdownMenuItem asChild>
+              <button type="submit" className="w-full">
+                <LogOut className="mr-2 size-4" /> Sair
+              </button>
+            </DropdownMenuItem>
+          </form>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {perfilAberto && <MeuPerfil fechar={() => setPerfilAberto(false)} />}
+    </>
   );
 }
 
