@@ -64,7 +64,6 @@ const NAV: ItemNav[] = [
     rotulo: "Contas a pagar",
     icone: Receipt,
     acao: "financeiro.ler",
-    emBreve: "Fase 2",
   },
   {
     to: "/titulos/receber",

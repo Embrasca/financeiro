@@ -5,6 +5,7 @@ import { consultarAuditoria } from "@/lib/server/auditoria.server";
 
 /** Tabelas auditadas que aparecem no filtro (os logins têm tela própria, em Acessos). */
 export const ENTIDADES_AUDITADAS = {
+  titulos: "Contas a pagar e a receber",
   lancamentos: "Lançamentos",
   partidas: "Partidas",
   periodos: "Períodos",

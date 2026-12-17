@@ -31,6 +31,7 @@ const MENSAGENS_BANCO: Record<string, string> = {
   EMB12: "Seu perfil não permite esta ação.",
   EMB13: "Dados de cadastro inválidos.",
   EMB14: "Estorno inválido.",
+  EMB15: "Esta conta não pode mais ser alterada (já paga ou cancelada).",
   "42501": "Você não tem permissão para esta ação.",
   "23505": "Já existe um registro com esses dados.",
   "23514": "Dados inválidos: verifique os campos informados.",
