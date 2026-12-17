@@ -114,7 +114,49 @@ export interface Item {
   situacao: SituacaoItem;
   /** Medição (conta a receber) em que o item foi faturado. */
   medicao_id: string | null;
+  /** Aditivo que acrescentou o item (nulo = contrato original). */
+  aditivo_id: string | null;
+  aditivo_numero: number | null;
+  aditivo_situacao: SituacaoAditivo | null;
 }
+
+export type SituacaoAditivo = "em_negociacao" | "assinado";
+export const ROTULO_SITUACAO_ADITIVO: Record<SituacaoAditivo, string> = {
+  em_negociacao: "Em negociação",
+  assinado: "Assinado",
+};
+
+/** Mudança de valor e/ou prazo de um item que já existia. */
+export interface Ajuste {
+  id: string;
+  item_id: string;
+  item_nome: string;
+  valor_novo: string | null;
+  prazo_novo: string | null;
+  valor_anterior: string | null;
+  prazo_anterior: string | null;
+  /** Valor e prazo que o item tem agora (antes de assinar). */
+  valor_item: string;
+  prazo_item: string | null;
+  ativo: boolean;
+}
+
+export interface Aditivo {
+  id: string;
+  numero: number;
+  descricao: string;
+  situacao: SituacaoAditivo;
+  data_assinatura: string | null;
+  novo_fim: string | null;
+  fim_anterior: string | null;
+  ajustes: Ajuste[];
+  /** Efeito no valor do contrato, em centavos (previsto enquanto em negociação). */
+  efeito_valor: number;
+}
+
+/** Item que já vale: ativo e, se veio de aditivo, com o aditivo assinado. */
+export const itemVigente = (i: Pick<Item, "ativo" | "aditivo_situacao">) =>
+  i.ativo && i.aditivo_situacao !== "em_negociacao";
 
 /** Medição: conta a receber do contrato, com os itens que ela reúne. */
 export interface Parcela {
@@ -169,6 +211,7 @@ export interface DetalheContrato {
     observacao: string | null;
   };
   itens: Item[];
+  aditivos: Aditivo[];
   /** Medições (contas a receber) do contrato. */
   parcelas: Parcela[];
   rubricas: Rubrica[];
@@ -176,7 +219,10 @@ export interface DetalheContrato {
   /** Tudo em centavos. */
   resumo: {
     valor_contrato: number;
-    /** Soma dos itens ativos por situação. */
+    /** Valor do contrato original e quanto os aditivos assinados acrescentaram. */
+    valor_original: number;
+    valor_aditivos: number;
+    /** Soma dos itens vigentes por situação. */
     nao_faturado: number;
     faturado: number;
     pago: number;
@@ -222,9 +268,36 @@ export const detalheContrato = createServerFn({ method: "GET" })
         `SELECT i.id, i.nome, i.descricao, i.valor::text, i.prazo::text, i.ativo,
                 CASE WHEN i.titulo_id IS NULL OR t.situacao = 'cancelada' THEN 'nao_faturado'
                      WHEN t.situacao = 'paga' THEN 'pago' ELSE 'faturado' END AS situacao,
-                CASE WHEN t.situacao = 'cancelada' THEN NULL ELSE i.titulo_id END AS medicao_id
+                CASE WHEN t.situacao = 'cancelada' THEN NULL ELSE i.titulo_id END AS medicao_id,
+                i.aditivo_id, ad.numero AS aditivo_numero, ad.situacao::text AS aditivo_situacao
          FROM contrato_itens i LEFT JOIN titulos t ON t.id = i.titulo_id
+         LEFT JOIN contrato_aditivos ad ON ad.id = i.aditivo_id
          WHERE i.contrato_id = $1 ORDER BY i.ativo DESC, i.prazo NULLS LAST, i.criado_em`,
+        [data.id],
+      );
+      const aditivosDb = await db.query<Omit<Aditivo, "ajustes" | "efeito_valor">>(
+        `SELECT id, numero, descricao, situacao::text AS situacao, data_assinatura::text,
+                novo_fim::text, fim_anterior::text
+         FROM contrato_aditivos WHERE contrato_id = $1 ORDER BY numero`,
+        [data.id],
+      );
+      const ajustesDb = await db.query<Ajuste & { aditivo_id: string }>(
+        `SELECT a.id, a.aditivo_id, a.item_id, i.nome AS item_nome, a.valor_novo::text, a.prazo_novo::text,
+                a.valor_anterior::text, a.prazo_anterior::text, i.valor::text AS valor_item,
+                i.prazo::text AS prazo_item, a.ativo
+         FROM contrato_aditivo_ajustes a JOIN contrato_itens i ON i.id = a.item_id
+         JOIN contrato_aditivos ad ON ad.id = a.aditivo_id
+         WHERE ad.contrato_id = $1 ORDER BY a.criado_em`,
+        [data.id],
+      );
+      const original = await db.query<{ total: string }>(
+        `SELECT coalesce(sum(coalesce(
+                  (SELECT a.valor_anterior FROM contrato_aditivo_ajustes a
+                   JOIN contrato_aditivos ad ON ad.id = a.aditivo_id
+                   WHERE a.item_id = i.id AND a.ativo AND ad.situacao = 'assinado'
+                     AND a.valor_anterior IS NOT NULL
+                   ORDER BY ad.numero LIMIT 1), i.valor)), 0)::text AS total
+         FROM contrato_itens i WHERE i.contrato_id = $1 AND i.ativo AND i.aditivo_id IS NULL`,
         [data.id],
       );
       const rubricas = await db.query<Rubrica>(
@@ -247,7 +320,20 @@ export const detalheContrato = createServerFn({ method: "GET" })
       );
 
       const soma = (xs: string[]) => xs.reduce((a, v) => a + deBanco(v), 0);
-      const ativos = itens.rows.filter((i) => i.ativo);
+      const ativos = itens.rows.filter(itemVigente);
+      const aditivos: Aditivo[] = aditivosDb.rows.map((ad) => {
+        const ajustes = ajustesDb.rows.filter((x) => x.aditivo_id === ad.id);
+        const novos = itens.rows
+          .filter((i) => i.aditivo_id === ad.id && i.ativo)
+          .reduce((acc, i) => acc + deBanco(i.valor), 0);
+        const mudancas = ajustes
+          .filter((x) => x.ativo && x.valor_novo !== null)
+          .reduce(
+            (acc, x) => acc + deBanco(x.valor_novo!) - deBanco(x.valor_anterior ?? x.valor_item),
+            0,
+          );
+        return { ...ad, ajustes, efeito_valor: novos + mudancas };
+      });
       const porSituacao = (sit: SituacaoItem) =>
         soma(ativos.filter((i) => i.situacao === sit).map((i) => i.valor));
       const pagasReceber = parcelas.rows.filter((p) => p.situacao_gravada === "paga");
@@ -274,11 +360,14 @@ export const detalheContrato = createServerFn({ method: "GET" })
       return {
         contrato: ct.rows[0],
         itens: itens.rows,
+        aditivos,
         parcelas: parcelas.rows,
         rubricas: rubricas.rows,
         custos: custos.rows,
         resumo: {
           valor_contrato,
+          valor_original: deBanco(original.rows[0]!.total),
+          valor_aditivos: valor_contrato - deBanco(original.rows[0]!.total),
           nao_faturado: porSituacao("nao_faturado"),
           faturado: porSituacao("faturado"),
           pago: porSituacao("pago"),
@@ -476,7 +565,10 @@ export const salvarRubrica = createServerFn({ method: "POST" })
 async function sincronizarValor(db: Cliente, contratoId: string) {
   await db.query(
     `UPDATE contratos SET valor_total = s.total
-     FROM (SELECT sum(valor) AS total FROM contrato_itens WHERE contrato_id = $1 AND ativo) s
+     FROM (SELECT sum(i.valor) AS total FROM contrato_itens i
+           LEFT JOIN contrato_aditivos ad ON ad.id = i.aditivo_id
+           WHERE i.contrato_id = $1 AND i.ativo
+             AND (i.aditivo_id IS NULL OR ad.situacao = 'assinado')) s
      WHERE id = $1 AND s.total > 0`,
     [contratoId],
   );
@@ -503,16 +595,26 @@ export const salvarItem = createServerFn({ method: "POST" })
           .transform((v) => (v === "" ? null : v))
           .pipe(dataIso.nullable()),
         ativo: z.boolean().default(true),
+        /** Só ao criar: item acrescentado por um aditivo ainda em negociação. */
+        aditivo_id: uuid.optional(),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) =>
     context.banco(async (db) => {
       if (!data.id) {
+        if (data.aditivo_id) await exigirAditivoAberto(db, data.aditivo_id, data.contrato_id);
         const { rows } = await db.query<{ id: string }>(
-          `INSERT INTO contrato_itens (contrato_id, nome, descricao, valor, prazo)
-           VALUES ($1,$2,$3,$4,$5) RETURNING id`,
-          [data.contrato_id, data.nome, data.descricao, data.valor, data.prazo],
+          `INSERT INTO contrato_itens (contrato_id, nome, descricao, valor, prazo, aditivo_id)
+           VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+          [
+            data.contrato_id,
+            data.nome,
+            data.descricao,
+            data.valor,
+            data.prazo,
+            data.aditivo_id ?? null,
+          ],
         );
         await sincronizarValor(db, data.contrato_id);
         return { id: rows[0]!.id };
@@ -567,11 +669,15 @@ export const faturarItens = createServerFn({ method: "POST" })
         `SELECT i.id, i.nome, i.valor::text,
                 (i.titulo_id IS NULL OR t.situacao = 'cancelada') AS livre
          FROM contrato_itens i LEFT JOIN titulos t ON t.id = i.titulo_id
-         WHERE i.contrato_id = $1 AND i.ativo AND i.id = ANY($2::uuid[])`,
+         LEFT JOIN contrato_aditivos ad ON ad.id = i.aditivo_id
+         WHERE i.contrato_id = $1 AND i.ativo AND i.id = ANY($2::uuid[])
+           AND (i.aditivo_id IS NULL OR ad.situacao = 'assinado')`,
         [data.contrato_id, data.item_ids],
       );
       if (itens.rows.length !== new Set(data.item_ids).size)
-        throw new ErroApp("Algum item escolhido não existe mais neste contrato.");
+        throw new ErroApp(
+          "Algum item escolhido não pode ser faturado (inexistente ou de aditivo ainda não assinado).",
+        );
       const ja = itens.rows.find((i) => !i.livre);
       if (ja) throw new ErroApp(`O item “${ja.nome}” já foi faturado em outra medição.`);
 
@@ -630,6 +736,192 @@ export const editarMedicao = createServerFn({ method: "POST" })
         [data.id, data.numero_documento, data.vencimento, `${data.vencimento.slice(0, 7)}-01`],
       );
       if (!r.rowCount) throw naoEncontrado();
+      return { id: data.id };
+    }),
+  );
+
+/* ------------------------------- aditivos ------------------------------- */
+
+async function exigirAditivoAberto(db: Cliente, aditivoId: string, contratoId: string) {
+  const { rows } = await db.query<{ situacao: string }>(
+    "SELECT situacao::text AS situacao FROM contrato_aditivos WHERE id = $1 AND contrato_id = $2",
+    [aditivoId, contratoId],
+  );
+  if (!rows[0]) throw naoEncontrado();
+  if (rows[0].situacao !== "em_negociacao")
+    throw new ErroApp("Este aditivo já foi assinado e não pode mais ser alterado.");
+}
+
+const dataOpcional = z
+  .string()
+  .trim()
+  .transform((v) => (v === "" ? null : v))
+  .pipe(dataIso.nullable());
+
+/** Cria (numeração automática: 1º, 2º…) ou edita um aditivo ainda em negociação. */
+export const salvarAditivo = createServerFn({ method: "POST" })
+  .middleware([comPerfil("titulos.editar")])
+  .validator((d: unknown) =>
+    z
+      .object({
+        id: uuid.optional(),
+        contrato_id: uuid,
+        descricao: z.string().trim().min(2, "Descreva o aditivo.").max(500),
+        novo_fim: dataOpcional,
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) =>
+    context.banco(async (db) => {
+      if (data.id) {
+        await exigirAditivoAberto(db, data.id, data.contrato_id);
+        await db.query("UPDATE contrato_aditivos SET descricao = $1, novo_fim = $2 WHERE id = $3", [
+          data.descricao,
+          data.novo_fim,
+          data.id,
+        ]);
+        return { id: data.id };
+      }
+      const { rows } = await db.query<{ id: string }>(
+        `INSERT INTO contrato_aditivos (contrato_id, numero, descricao, novo_fim)
+         SELECT $1, coalesce(max(numero), 0) + 1, $2, $3 FROM contrato_aditivos WHERE contrato_id = $1
+         RETURNING id`,
+        [data.contrato_id, data.descricao, data.novo_fim],
+      );
+      return { id: rows[0]!.id };
+    }),
+  );
+
+/** Mudança de valor e/ou prazo de um item existente, dentro de um aditivo em negociação. */
+export const salvarAjuste = createServerFn({ method: "POST" })
+  .middleware([comPerfil("titulos.editar")])
+  .validator((d: unknown) =>
+    z
+      .object({
+        id: uuid.optional(),
+        contrato_id: uuid,
+        aditivo_id: uuid,
+        item_id: uuid,
+        valor_novo: z
+          .string()
+          .trim()
+          .max(30)
+          .transform((v) => {
+            if (v === "") return null;
+            try {
+              const c = deTexto(v);
+              if (c <= 0) throw new Error();
+              return paraBanco(c);
+            } catch {
+              throw new ErroApp("Valor inválido. Use o formato 1.234,56.");
+            }
+          }),
+        prazo_novo: dataOpcional,
+        ativo: z.boolean().default(true),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    if (data.valor_novo === null && data.prazo_novo === null)
+      throw new ErroApp("Informe o novo valor e/ou o novo prazo do item.");
+    return context.banco(async (db) => {
+      await exigirAditivoAberto(db, data.aditivo_id, data.contrato_id);
+      const item = await db.query<{ ok: boolean }>(
+        `SELECT (i.aditivo_id IS NULL OR ad.situacao = 'assinado') AS ok
+         FROM contrato_itens i LEFT JOIN contrato_aditivos ad ON ad.id = i.aditivo_id
+         WHERE i.id = $1 AND i.contrato_id = $2`,
+        [data.item_id, data.contrato_id],
+      );
+      if (!item.rows[0]) throw naoEncontrado();
+      if (!item.rows[0].ok)
+        throw new ErroApp(
+          "Este item pertence a um aditivo ainda não assinado: edite o próprio item.",
+        );
+      if (!data.id) {
+        const { rows } = await db.query<{ id: string }>(
+          `INSERT INTO contrato_aditivo_ajustes (aditivo_id, item_id, valor_novo, prazo_novo)
+           VALUES ($1,$2,$3,$4) RETURNING id`,
+          [data.aditivo_id, data.item_id, data.valor_novo, data.prazo_novo],
+        );
+        return { id: rows[0]!.id };
+      }
+      const r = await db.query(
+        `UPDATE contrato_aditivo_ajustes SET item_id=$1, valor_novo=$2, prazo_novo=$3, ativo=$4
+         WHERE id = $5 AND aditivo_id = $6`,
+        [data.item_id, data.valor_novo, data.prazo_novo, data.ativo, data.id, data.aditivo_id],
+      );
+      if (!r.rowCount) throw naoEncontrado();
+      return { id: data.id };
+    });
+  });
+
+/**
+ * Assina o aditivo: a partir daqui ele vale. Os itens novos passam a contar, os ajustes são aplicados
+ * (guardando o valor e o prazo anteriores) e a vigência do contrato é prorrogada, se for o caso.
+ */
+export const assinarAditivo = createServerFn({ method: "POST" })
+  .middleware([comPerfil("titulos.editar")])
+  .validator((d: unknown) =>
+    z.object({ id: uuid, contrato_id: uuid, data_assinatura: dataIso }).parse(d),
+  )
+  .handler(async ({ data, context }) =>
+    context.banco(async (db) => {
+      await exigirAditivoAberto(db, data.id, data.contrato_id);
+      const ad = await db.query<{ novo_fim: string | null }>(
+        "SELECT novo_fim::text FROM contrato_aditivos WHERE id = $1",
+        [data.id],
+      );
+      const ajustes = await db.query<{
+        id: string;
+        item_id: string;
+        nome: string;
+        valor_novo: string | null;
+        prazo_novo: string | null;
+        valor: string;
+        prazo: string | null;
+        faturado: boolean;
+      }>(
+        `SELECT a.id, a.item_id, i.nome, a.valor_novo::text, a.prazo_novo::text, i.valor::text AS valor,
+                i.prazo::text AS prazo, (i.titulo_id IS NOT NULL AND t.situacao <> 'cancelada') AS faturado
+         FROM contrato_aditivo_ajustes a JOIN contrato_itens i ON i.id = a.item_id
+         LEFT JOIN titulos t ON t.id = i.titulo_id
+         WHERE a.aditivo_id = $1 AND a.ativo`,
+        [data.id],
+      );
+      for (const a of ajustes.rows) {
+        if (a.faturado && a.valor_novo !== null && deBanco(a.valor_novo) !== deBanco(a.valor))
+          throw new ErroApp(
+            `O item “${a.nome}” já foi faturado: não dá para mudar o valor dele por aditivo.`,
+          );
+      }
+      for (const a of ajustes.rows) {
+        await db.query(
+          "UPDATE contrato_aditivo_ajustes SET valor_anterior = $1, prazo_anterior = $2 WHERE id = $3",
+          [a.valor, a.prazo, a.id],
+        );
+        await db.query(
+          "UPDATE contrato_itens SET valor = coalesce($1, valor), prazo = coalesce($2, prazo) WHERE id = $3",
+          [a.valor_novo, a.prazo_novo, a.item_id],
+        );
+      }
+      let fimAnterior: string | null = null;
+      if (ad.rows[0]!.novo_fim) {
+        const c = await db.query<{ fim: string | null }>(
+          "SELECT fim::text FROM contratos WHERE id = $1",
+          [data.contrato_id],
+        );
+        fimAnterior = c.rows[0]!.fim;
+        await db.query("UPDATE contratos SET fim = $1 WHERE id = $2", [
+          ad.rows[0]!.novo_fim,
+          data.contrato_id,
+        ]);
+      }
+      await db.query(
+        `UPDATE contrato_aditivos SET situacao = 'assinado', data_assinatura = $1, fim_anterior = $2
+         WHERE id = $3`,
+        [data.data_assinatura, fimAnterior, data.id],
+      );
+      await sincronizarValor(db, data.contrato_id);
       return { id: data.id };
     }),
   );

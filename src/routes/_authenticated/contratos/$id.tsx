@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowLeft,
   FileSignature,
+  FilePlus2,
   FileText,
   HandCoins,
   Pencil,
@@ -40,9 +41,16 @@ import {
   ROTULO_SITUACAO_CONTRATO,
   ROTULO_SITUACAO_ITEM,
   ROTULO_TIPO_CUSTO,
+  assinarAditivo,
+  itemVigente,
+  ROTULO_SITUACAO_ADITIVO,
+  salvarAditivo,
+  salvarAjuste,
   salvarItem,
   salvarRubrica,
   TIPOS_CUSTO,
+  type Aditivo,
+  type Ajuste,
   type DetalheContrato,
   type Item,
   type Parcela,
@@ -132,7 +140,11 @@ function PaginaContrato() {
           label="Valor do contrato"
           value={formatar(r.valor_contrato)}
           icon={FileSignature}
-          caption={`${d.itens.filter((i) => i.ativo).length} itens`}
+          caption={
+            r.valor_aditivos !== 0
+              ? `Original ${formatar(r.valor_original)} + aditivos ${formatar(r.valor_aditivos)}`
+              : `${d.itens.filter(itemVigente).length} itens`
+          }
         />
         <KpiCard
           label="Faturado"
@@ -161,6 +173,9 @@ function PaginaContrato() {
         <TabsList>
           <TabsTrigger value="resumo">Resumo</TabsTrigger>
           <TabsTrigger value="itens">Itens e faturamento</TabsTrigger>
+          <TabsTrigger value="aditivos">
+            Aditivos{d.aditivos.length > 0 ? ` (${d.aditivos.length})` : ""}
+          </TabsTrigger>
           <TabsTrigger value="custos">Custos</TabsTrigger>
           <TabsTrigger value="documentos">Documentos</TabsTrigger>
         </TabsList>
@@ -170,6 +185,9 @@ function PaginaContrato() {
         </TabsContent>
         <TabsContent value="itens">
           <ItensEFaturamento d={d} editavel={editavel} />
+        </TabsContent>
+        <TabsContent value="aditivos">
+          <Aditivos d={d} editavel={editavel} />
         </TabsContent>
         <TabsContent value="custos">
           <Custos d={d} editavel={editavel} />
@@ -203,7 +221,7 @@ function Resumo({ d }: { d: DetalheContrato }) {
     <div className="grid gap-6 lg:grid-cols-2">
       <section className="rounded-xl border border-border bg-card p-5 shadow-soft space-y-3">
         <h2 className="font-display font-semibold">Andamento dos itens</h2>
-        {d.itens.filter((i) => i.ativo).length === 0 ? (
+        {d.itens.filter(itemVigente).length === 0 ? (
           <p className="text-sm text-muted-foreground">
             Cadastre os itens do contrato na aba “Itens e faturamento”.
           </p>
@@ -351,7 +369,7 @@ function ItensEFaturamento({ d, editavel }: { d: DetalheContrato; editavel: bool
     onError: (e) => toast.error(e.message),
   });
 
-  const ativos = d.itens.filter((i) => i.ativo);
+  const ativos = d.itens.filter(itemVigente);
   const livres = ativos.filter((i) => i.situacao === "nao_faturado");
   const selecionados = livres.filter((i) => escolhidos.has(i.id));
   const totalSel = selecionados.reduce((a, i) => a + deBanco(i.valor), 0);
@@ -410,7 +428,7 @@ function ItensEFaturamento({ d, editavel }: { d: DetalheContrato; editavel: bool
                     className={`border-b border-border last:border-0 ${i.ativo ? "" : "opacity-50"}`}
                   >
                     <td className="p-2">
-                      {editavel && i.ativo && i.situacao === "nao_faturado" && (
+                      {editavel && itemVigente(i) && i.situacao === "nao_faturado" && (
                         <input
                           type="checkbox"
                           aria-label={`Incluir ${i.nome} na medição`}
@@ -607,11 +625,14 @@ function ItensEFaturamento({ d, editavel }: { d: DetalheContrato; editavel: bool
 function DialogoItem({
   contratoId,
   inicial,
+  aditivoId,
   fechar,
   aoSalvar,
 }: {
   contratoId: string;
   inicial: Partial<Item>;
+  /** Item novo acrescentado por este aditivo (em negociação). */
+  aditivoId?: string;
   fechar: () => void;
   aoSalvar: () => Promise<void>;
 }) {
@@ -624,7 +645,8 @@ function DialogoItem({
     ativo: inicial.ativo ?? true,
   });
   const m = useMutation({
-    mutationFn: () => salvar({ data: { id: inicial.id, contrato_id: contratoId, ...f } }),
+    mutationFn: () =>
+      salvar({ data: { id: inicial.id, contrato_id: contratoId, aditivo_id: aditivoId, ...f } }),
     onSuccess: async () => {
       toast.success("Item salvo.");
       await aoSalvar();
@@ -1110,26 +1132,32 @@ function Anexo({
   nome,
   cliente,
   inicio,
+  entidade = "contrato",
+  tipoDocumento = "CONTRATO",
+  titulo = "Documento do contrato",
 }: {
   id: string;
   editavel: boolean;
   nome: string;
   cliente: string;
   inicio: string;
+  entidade?: "contrato" | "aditivo";
+  tipoDocumento?: string;
+  titulo?: string;
 }) {
   const listar = useServerFn(listarAnexos);
   const qc = useQueryClient();
   const q = useQuery({
-    queryKey: ["anexos", "contrato", id],
-    queryFn: () => listar({ data: { entidade: "contrato", entidadeId: id } }),
+    queryKey: ["anexos", entidade, id],
+    queryFn: () => listar({ data: { entidade, entidadeId: id } }),
   });
   const arquivo = useRef<HTMLInputElement>(null);
   const m = useMutation({
     mutationFn: async (arq: File) =>
       enviarAnexo(arq, {
-        entidade: "contrato",
+        entidade,
         entidade_id: id,
-        tipo_documento: "CONTRATO",
+        tipo_documento: tipoDocumento,
         tipo_pasta: "contratos",
         competencia: `${inicio.slice(0, 7)}-01`,
         data: inicio,
@@ -1137,15 +1165,15 @@ function Anexo({
         descricao: nome,
       }),
     onSuccess: async () => {
-      toast.success("Contrato anexado.");
+      toast.success("Documento anexado.");
       if (arquivo.current) arquivo.current.value = "";
-      await qc.invalidateQueries({ queryKey: ["anexos", "contrato", id] });
+      await qc.invalidateQueries({ queryKey: ["anexos", entidade, id] });
     },
     onError: (e) => toast.error(e.message),
   });
   return (
     <section className="rounded-xl border border-border bg-card p-5 shadow-soft space-y-3">
-      <h2 className="font-display font-semibold">Documento do contrato</h2>
+      <h2 className="font-display font-semibold">{titulo}</h2>
       {q.data?.length ? (
         <ul className="space-y-1 text-sm">
           {q.data.map((a) => (
@@ -1177,5 +1205,508 @@ function Anexo({
         />
       )}
     </section>
+  );
+}
+
+/* --------------------------------- aditivos --------------------------------- */
+
+function Aditivos({ d, editavel }: { d: DetalheContrato; editavel: boolean }) {
+  const qc = useQueryClient();
+  const [novo, setNovo] = useState<Partial<Aditivo> | null>(null);
+  const recarregar = async () => {
+    await qc.invalidateQueries({ queryKey: ["contrato", d.contrato.id] });
+    await qc.invalidateQueries({ queryKey: ["contratos"] });
+  };
+  const r = d.resumo;
+  return (
+    <div className="space-y-6">
+      <section className="rounded-xl border border-border bg-card p-5 shadow-soft space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display font-semibold">Aditivos</h2>
+            <p className="text-xs text-muted-foreground">
+              Um aditivo pode acrescentar itens, mudar valor ou prazo de itens e prorrogar a
+              vigência. Só passa a valer quando for assinado.
+            </p>
+          </div>
+          {editavel && (
+            <Button onClick={() => setNovo({})}>
+              <FilePlus2 className="size-4 mr-1" /> Novo aditivo
+            </Button>
+          )}
+        </div>
+        <dl className="grid gap-3 sm:grid-cols-3 text-sm">
+          <div className="rounded-md bg-muted/50 p-3">
+            <dt className="text-xs text-muted-foreground">Contrato original</dt>
+            <dd className="num font-semibold">{formatar(r.valor_original)}</dd>
+          </div>
+          <div className="rounded-md bg-muted/50 p-3">
+            <dt className="text-xs text-muted-foreground">Aditivos assinados</dt>
+            <dd className="num font-semibold">
+              {r.valor_aditivos > 0 ? "+ " : ""}
+              {formatar(r.valor_aditivos)}
+            </dd>
+          </div>
+          <div className="rounded-md bg-primary/10 p-3">
+            <dt className="text-xs text-muted-foreground">Valor atual</dt>
+            <dd className="num font-semibold">{formatar(r.valor_contrato)}</dd>
+          </div>
+        </dl>
+      </section>
+
+      {d.aditivos.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nenhum aditivo registrado neste contrato.</p>
+      ) : (
+        d.aditivos.map((ad) => (
+          <CartaoAditivo key={ad.id} d={d} ad={ad} editavel={editavel} aoMudar={recarregar} />
+        ))
+      )}
+      {novo && (
+        <DialogoAditivo
+          contratoId={d.contrato.id}
+          inicial={novo}
+          fechar={() => setNovo(null)}
+          aoSalvar={recarregar}
+        />
+      )}
+    </div>
+  );
+}
+
+function CartaoAditivo({
+  d,
+  ad,
+  editavel,
+  aoMudar,
+}: {
+  d: DetalheContrato;
+  ad: Aditivo;
+  editavel: boolean;
+  aoMudar: () => Promise<void>;
+}) {
+  const aberto = ad.situacao === "em_negociacao";
+  const [editar, setEditar] = useState(false);
+  const [item, setItem] = useState<Partial<Item> | null>(null);
+  const [ajuste, setAjuste] = useState<Partial<Ajuste> | null>(null);
+  const [assinar, setAssinar] = useState(false);
+  const novos = d.itens.filter((i) => i.aditivo_id === ad.id);
+  const ajustes = ad.ajustes.filter((a) => a.ativo);
+  return (
+    <section className="rounded-xl border border-border bg-card p-5 shadow-soft space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className="font-display font-semibold">
+            {ad.numero}º aditivo{" "}
+            <Badge variant={aberto ? "outline" : "default"}>
+              {ROTULO_SITUACAO_ADITIVO[ad.situacao]}
+            </Badge>
+          </h3>
+          <p className="text-sm">{ad.descricao}</p>
+          <p className="text-xs text-muted-foreground">
+            {ad.data_assinatura ? `Assinado em ${formatarData(ad.data_assinatura)}. ` : ""}
+            {ad.novo_fim
+              ? ad.fim_anterior || ad.situacao === "assinado"
+                ? `Vigência: ${ad.fim_anterior ? formatarData(ad.fim_anterior) : "sem fim"} → ${formatarData(ad.novo_fim)}. `
+                : `Novo fim da vigência: ${formatarData(ad.novo_fim)}. `
+              : ""}
+            Efeito no valor: {ad.efeito_valor > 0 ? "+ " : ""}
+            {formatar(ad.efeito_valor)}
+            {aberto ? " (previsto)" : ""}.
+          </p>
+        </div>
+        {editavel && aberto && (
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => setEditar(true)}>
+              <Pencil className="size-4 mr-1" /> Editar
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setItem({})}>
+              <Plus className="size-4 mr-1" /> Item novo
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setAjuste({})}>
+              <Plus className="size-4 mr-1" /> Ajuste de item
+            </Button>
+            <Button size="sm" onClick={() => setAssinar(true)}>
+              Assinar aditivo
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {novos.length > 0 && (
+        <div>
+          <h4 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">
+            Itens acrescentados
+          </h4>
+          <ul className="text-sm space-y-1">
+            {novos.map((i) => (
+              <li key={i.id} className={`flex items-center gap-2 ${i.ativo ? "" : "opacity-50"}`}>
+                <span className="flex-1">
+                  {i.nome}
+                  {i.prazo && (
+                    <span className="text-xs text-muted-foreground">
+                      {" "}
+                      · prazo {formatarData(i.prazo)}
+                    </span>
+                  )}
+                </span>
+                <span className="num">{formatar(deBanco(i.valor))}</span>
+                {editavel && aberto && (
+                  <Button size="sm" variant="ghost" onClick={() => setItem(i)}>
+                    <Pencil className="size-4" />
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {ajustes.length > 0 && (
+        <div>
+          <h4 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-1">
+            Itens alterados
+          </h4>
+          <ul className="text-sm space-y-1">
+            {ajustes.map((a) => {
+              const antes = a.valor_anterior ?? a.valor_item;
+              const prazoAntes = a.prazo_anterior ?? a.prazo_item;
+              return (
+                <li key={a.id} className="flex items-center gap-2">
+                  <span className="flex-1">
+                    {a.item_nome}
+                    {a.prazo_novo && (
+                      <span className="text-xs text-muted-foreground">
+                        {" "}
+                        · prazo {prazoAntes ? formatarData(prazoAntes) : "sem prazo"} →{" "}
+                        {formatarData(a.prazo_novo)}
+                      </span>
+                    )}
+                  </span>
+                  {a.valor_novo && (
+                    <span className="num">
+                      {formatar(deBanco(antes))} → {formatar(deBanco(a.valor_novo))}
+                    </span>
+                  )}
+                  {editavel && aberto && (
+                    <Button size="sm" variant="ghost" onClick={() => setAjuste(a)}>
+                      <Pencil className="size-4" />
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      {novos.length === 0 && ajustes.length === 0 && !ad.novo_fim && (
+        <p className="text-sm text-muted-foreground">
+          Este aditivo ainda não tem itens, ajustes nem prorrogação.
+        </p>
+      )}
+
+      <Anexo
+        id={ad.id}
+        editavel={editavel}
+        nome={`${ad.numero}º aditivo · ${d.contrato.nome}`}
+        cliente={d.contrato.cliente}
+        inicio={ad.data_assinatura ?? d.contrato.inicio}
+        entidade="aditivo"
+        tipoDocumento="ADITIVO"
+        titulo="Documento do aditivo"
+      />
+
+      {editar && (
+        <DialogoAditivo
+          contratoId={d.contrato.id}
+          inicial={ad}
+          fechar={() => setEditar(false)}
+          aoSalvar={aoMudar}
+        />
+      )}
+      {item && (
+        <DialogoItem
+          contratoId={d.contrato.id}
+          aditivoId={ad.id}
+          inicial={item}
+          fechar={() => setItem(null)}
+          aoSalvar={aoMudar}
+        />
+      )}
+      {ajuste && (
+        <DialogoAjuste
+          d={d}
+          ad={ad}
+          inicial={ajuste}
+          fechar={() => setAjuste(null)}
+          aoSalvar={aoMudar}
+        />
+      )}
+      {assinar && (
+        <DialogoAssinar ad={ad} d={d} fechar={() => setAssinar(false)} aoSalvar={aoMudar} />
+      )}
+    </section>
+  );
+}
+
+function DialogoAditivo({
+  contratoId,
+  inicial,
+  fechar,
+  aoSalvar,
+}: {
+  contratoId: string;
+  inicial: Partial<Aditivo>;
+  fechar: () => void;
+  aoSalvar: () => Promise<void>;
+}) {
+  const salvar = useServerFn(salvarAditivo);
+  const [f, setF] = useState({
+    descricao: inicial.descricao ?? "",
+    novo_fim: inicial.novo_fim ?? "",
+  });
+  const m = useMutation({
+    mutationFn: () => salvar({ data: { id: inicial.id, contrato_id: contratoId, ...f } }),
+    onSuccess: async () => {
+      toast.success("Aditivo salvo.");
+      await aoSalvar();
+      fechar();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  return (
+    <Dialog open onOpenChange={(a) => !a && !m.isPending && fechar()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {inicial.id ? `Editar ${inicial.numero}º aditivo` : "Novo aditivo"}
+          </DialogTitle>
+          <DialogDescription>
+            Depois de criar, acrescente itens ou ajustes. Ele só passa a valer quando for assinado.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          id="form-aditivo"
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            m.mutate();
+          }}
+        >
+          <Field
+            label="Descrição"
+            htmlFor="ad-desc"
+            hint="Ex.: Prorrogação por 6 meses e novo relatório."
+          >
+            <Input
+              id="ad-desc"
+              required
+              maxLength={500}
+              value={f.descricao}
+              onChange={(e) => setF({ ...f, descricao: e.target.value })}
+            />
+          </Field>
+          <Field
+            label="Nova data de fim da vigência"
+            htmlFor="ad-fim"
+            hint="Só se o aditivo prorroga o contrato."
+          >
+            <Input
+              id="ad-fim"
+              type="date"
+              value={f.novo_fim}
+              onChange={(e) => setF({ ...f, novo_fim: e.target.value })}
+            />
+          </Field>
+        </form>
+        <DialogFooter>
+          <Button variant="outline" onClick={fechar} disabled={m.isPending}>
+            Cancelar
+          </Button>
+          <Button type="submit" form="form-aditivo" disabled={m.isPending}>
+            Salvar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DialogoAjuste({
+  d,
+  ad,
+  inicial,
+  fechar,
+  aoSalvar,
+}: {
+  d: DetalheContrato;
+  ad: Aditivo;
+  inicial: Partial<Ajuste>;
+  fechar: () => void;
+  aoSalvar: () => Promise<void>;
+}) {
+  const salvar = useServerFn(salvarAjuste);
+  const candidatos = d.itens.filter(itemVigente);
+  const [f, setF] = useState({
+    item_id: inicial.item_id ?? "",
+    valor_novo: inicial.valor_novo ? paraCampo(inicial.valor_novo) : "",
+    prazo_novo: inicial.prazo_novo ?? "",
+    ativo: inicial.ativo ?? true,
+  });
+  const item = candidatos.find((i) => i.id === f.item_id);
+  const m = useMutation({
+    mutationFn: () =>
+      salvar({ data: { id: inicial.id, contrato_id: d.contrato.id, aditivo_id: ad.id, ...f } }),
+    onSuccess: async () => {
+      toast.success("Ajuste salvo.");
+      await aoSalvar();
+      fechar();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  return (
+    <Dialog open onOpenChange={(a) => !a && !m.isPending && fechar()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{inicial.id ? "Editar ajuste de item" : "Ajuste de item"}</DialogTitle>
+          <DialogDescription>
+            Muda o valor e/ou o prazo de um item que já existe. Só vale depois de assinar o aditivo.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          id="form-ajuste"
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            m.mutate();
+          }}
+        >
+          <Field label="Item" htmlFor="aj-item">
+            <select
+              id="aj-item"
+              className={SELECT_CLASSE}
+              required
+              disabled={!!inicial.id}
+              value={f.item_id}
+              onChange={(e) => setF({ ...f, item_id: e.target.value })}
+            >
+              <option value="">Escolher…</option>
+              {candidatos.map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.nome} · {formatar(deBanco(i.valor))}
+                  {i.situacao !== "nao_faturado" ? ` (${ROTULO_SITUACAO_ITEM[i.situacao]})` : ""}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field
+              label="Novo valor (R$)"
+              htmlFor="aj-valor"
+              hint={
+                item && item.situacao !== "nao_faturado"
+                  ? "Item já faturado: só o prazo pode mudar."
+                  : "Deixe em branco para não mudar."
+              }
+            >
+              <InputDinheiro
+                id="aj-valor"
+                valor={f.valor_novo}
+                aoMudar={(v) => setF({ ...f, valor_novo: v })}
+              />
+            </Field>
+            <Field label="Novo prazo" htmlFor="aj-prazo" hint="Deixe em branco para não mudar.">
+              <Input
+                id="aj-prazo"
+                type="date"
+                value={f.prazo_novo}
+                onChange={(e) => setF({ ...f, prazo_novo: e.target.value })}
+              />
+            </Field>
+          </div>
+          {inicial.id && (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={f.ativo}
+                onChange={(e) => setF({ ...f, ativo: e.target.checked })}
+              />
+              Ajuste ativo (desmarque para descartar)
+            </label>
+          )}
+        </form>
+        <DialogFooter>
+          <Button variant="outline" onClick={fechar} disabled={m.isPending}>
+            Cancelar
+          </Button>
+          <Button type="submit" form="form-ajuste" disabled={m.isPending}>
+            Salvar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DialogoAssinar({
+  d,
+  ad,
+  fechar,
+  aoSalvar,
+}: {
+  d: DetalheContrato;
+  ad: Aditivo;
+  fechar: () => void;
+  aoSalvar: () => Promise<void>;
+}) {
+  const assinar = useServerFn(assinarAditivo);
+  const [data, setData] = useState("");
+  const m = useMutation({
+    mutationFn: () =>
+      assinar({ data: { id: ad.id, contrato_id: d.contrato.id, data_assinatura: data } }),
+    onSuccess: async () => {
+      toast.success(`${ad.numero}º aditivo assinado: valores e prazos atualizados.`);
+      await aoSalvar();
+      fechar();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  return (
+    <Dialog open onOpenChange={(a) => !a && !m.isPending && fechar()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Assinar {ad.numero}º aditivo</DialogTitle>
+          <DialogDescription>
+            Ao assinar, o valor do contrato muda em {ad.efeito_valor > 0 ? "+ " : ""}
+            {formatar(ad.efeito_valor)}
+            {ad.novo_fim ? ` e a vigência vai até ${formatarData(ad.novo_fim)}` : ""}. Depois de
+            assinado, o aditivo não pode mais ser alterado.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          id="form-assinar"
+          onSubmit={(e) => {
+            e.preventDefault();
+            m.mutate();
+          }}
+        >
+          <Field label="Data de assinatura" htmlFor="as-data">
+            <Input
+              id="as-data"
+              type="date"
+              required
+              value={data}
+              onChange={(e) => setData(e.target.value)}
+            />
+          </Field>
+        </form>
+        <DialogFooter>
+          <Button variant="outline" onClick={fechar} disabled={m.isPending}>
+            Voltar
+          </Button>
+          <Button type="submit" form="form-assinar" disabled={m.isPending}>
+            Assinar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
