@@ -145,3 +145,31 @@ describe("títulos (0011)", () => {
     expect(rows.length).toBeGreaterThan(0);
   });
 });
+
+describe("histórico da conta (0013)", () => {
+  it("financeiro lê o histórico de uma conta sem acesso à auditoria geral", async () => {
+    const eu = await criarSessao(["financeiro"], "hist-fin");
+    const id = await comSessao(eu.hash, async (c) => {
+      const p = await c.query<{ id: string }>(
+        "INSERT INTO parceiros (razao_social, papel) VALUES ($1, 'fornecedor') RETURNING id",
+        [`Forn hist ${Date.now()}`],
+      );
+      const cat = await c.query<{ id: string }>(
+        "INSERT INTO categorias (nome, tipo) VALUES ($1, 'despesa') RETURNING id",
+        [`Cat hist ${Date.now()}`],
+      );
+      const t = await c.query<{ id: string }>(
+        `INSERT INTO titulos (natureza, parceiro_id, descricao, categoria_id, competencia, vencimento, valor_bruto)
+         VALUES ('pagar', $1, 'Conta histórico', $2, '2026-12-01', '2026-12-20', 100) RETURNING id`,
+        [p.rows[0]!.id, cat.rows[0]!.id],
+      );
+      await c.query("UPDATE titulos SET valor_bruto = 150 WHERE id = $1", [t.rows[0]!.id]);
+      return t.rows[0]!.id;
+    });
+    const { rows } = await comSessao(eu.hash, (c) =>
+      c.query("SELECT * FROM titulo_historico($1)", [id]),
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r.acao).sort()).toEqual(["alteracao", "inclusao"]);
+  });
+});

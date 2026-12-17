@@ -3,6 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   AlertTriangle,
+  ArrowUpDown,
+  Download,
+  History,
   CalendarClock,
   CircleDollarSign,
   FileUp,
@@ -18,6 +21,7 @@ import { Field } from "@/components/campos";
 import { CabecalhoPagina, Carregando, ErroCarregamento, Vazio } from "@/components/estados";
 import { ComboSelect } from "@/components/combo-select";
 import { ImportarContas } from "@/components/importar-contas";
+import { InfoTip } from "@/components/info-tip";
 import { KpiCard } from "@/components/kpi-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,13 +37,16 @@ import { Input } from "@/components/ui/input";
 import { useCompetencia } from "@/lib/competencia-context";
 import { rotuloCompetencia } from "@/lib/dominio/competencia";
 import { deBanco, deTexto, formatar } from "@/lib/dominio/dinheiro";
-import { formatarData } from "@/lib/dominio/formatos";
+import { baixarCsv, montarCsv } from "@/lib/dominio/exportar-csv";
+import { formatarData, formatarDataHora } from "@/lib/dominio/formatos";
 import { exigirAcao } from "@/lib/guarda-rota";
 import {
   cancelarTituloPagar,
   criarCategoriaRapida,
   criarCentroRapido,
   criarFornecedorRapido,
+  historicoTitulo,
+  type EventoHistorico,
   listarTitulosPagar,
   opcoesTituloPagar,
   salvarTituloPagar,
@@ -62,6 +69,45 @@ const FILTROS: { id: Filtro; rotulo: string }[] = [
   { id: "paga", rotulo: "Pagas" },
   { id: "cancelada", rotulo: "Canceladas" },
   { id: "todas", rotulo: "Todas" },
+];
+
+type Ordem = "venc_asc" | "venc_desc" | "valor_desc" | "fornecedor";
+const ORDENS: Record<Ordem, { rotulo: string; comparar: (a: Titulo, b: Titulo) => number }> = {
+  venc_asc: {
+    rotulo: "Vencimento (mais próximo)",
+    comparar: (a, b) => a.vencimento.localeCompare(b.vencimento),
+  },
+  venc_desc: {
+    rotulo: "Vencimento (mais distante)",
+    comparar: (a, b) => b.vencimento.localeCompare(a.vencimento),
+  },
+  valor_desc: { rotulo: "Maior valor", comparar: (a, b) => centavos(b) - centavos(a) },
+  fornecedor: {
+    rotulo: "Fornecedor (A–Z)",
+    comparar: (a, b) => a.parceiro.localeCompare(b.parceiro, "pt-BR"),
+  },
+};
+
+const dataIso = (d: Date) => d.toISOString().slice(0, 10);
+const somarDias = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return dataIso(d);
+};
+const ATALHOS_PERIODO: { rotulo: string; faixa: () => [string, string] }[] = [
+  { rotulo: "Hoje", faixa: () => [somarDias(0), somarDias(0)] },
+  { rotulo: "Próximos 7 dias", faixa: () => [somarDias(0), somarDias(7)] },
+  { rotulo: "Próximos 30 dias", faixa: () => [somarDias(0), somarDias(30)] },
+  {
+    rotulo: "Este mês",
+    faixa: () => {
+      const h = new Date();
+      return [
+        dataIso(new Date(h.getFullYear(), h.getMonth(), 1)),
+        dataIso(new Date(h.getFullYear(), h.getMonth() + 1, 0)),
+      ];
+    },
+  },
 ];
 
 const SITUACAO: Record<
@@ -191,14 +237,40 @@ function ContasAPagar() {
     });
   }
 
-  const doMes = (q.data ?? []).filter((t) => todosOsMeses || t.competencia === competencia);
-  const lista = doMes.filter((t) =>
-    filtro === "todas"
-      ? true
-      : filtro === "abertas"
-        ? t.situacao === "prevista" || t.situacao === "vencida"
-        : t.situacao === filtro,
+  const [ordem, setOrdem] = useState<Ordem>("venc_asc");
+  const [de, setDe] = useState("");
+  const [ate, setAte] = useState("");
+  const periodoAtivo = !!(de || ate);
+  const doMes = (q.data ?? []).filter((t) =>
+    periodoAtivo
+      ? (!de || t.vencimento >= de) && (!ate || t.vencimento <= ate)
+      : todosOsMeses || t.competencia === competencia,
   );
+  const lista = doMes
+    .filter((t) =>
+      filtro === "todas"
+        ? true
+        : filtro === "abertas"
+          ? t.situacao === "prevista" || t.situacao === "vencida"
+          : t.situacao === filtro,
+    )
+    .sort(ORDENS[ordem].comparar);
+
+  function exportar() {
+    const csv = montarCsv(
+      ["Vencimento", "Fornecedor", "Descrição", "Documento", "Categoria", "Valor", "Situação"],
+      lista.map((t) => [
+        formatarData(t.vencimento),
+        t.parceiro,
+        t.descricao,
+        t.numero_documento,
+        t.categoria,
+        t.valor_a_definir ? "a definir" : (centavos(t) / 100).toFixed(2).replace(".", ","),
+        SITUACAO[t.situacao].rotulo,
+      ]),
+    );
+    baixarCsv(`contas-a-pagar-${new Date().toISOString().slice(0, 10)}.csv`, csv);
+  }
   const soma = (xs: Titulo[]) => xs.reduce((a, t) => a + centavos(t), 0);
   const podeEditar = (t: Titulo) => editavel && t.situacao_gravada === "prevista";
   const abertas = doMes.filter((t) => t.situacao === "prevista" || t.situacao === "vencida");
@@ -282,10 +354,89 @@ function ContasAPagar() {
             type="checkbox"
             className="size-4 accent-primary"
             checked={todosOsMeses}
+            disabled={periodoAtivo}
             onChange={(e) => setTodosOsMeses(e.target.checked)}
           />
           Ver todos os meses
         </label>
+      </div>
+
+      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card px-3 py-2">
+        <label className="flex items-center gap-2 text-sm">
+          <ArrowUpDown className="size-4 text-muted-foreground" />
+          <select
+            aria-label="Ordenar"
+            className="h-8 rounded-md border border-input bg-background px-2 text-sm"
+            value={ordem}
+            onChange={(e) => setOrdem(e.target.value as Ordem)}
+          >
+            {Object.entries(ORDENS).map(([id, o]) => (
+              <option key={id} value={id}>
+                {o.rotulo}
+              </option>
+            ))}
+          </select>
+          {ordem !== "venc_asc" && (
+            <Button size="sm" variant="ghost" onClick={() => setOrdem("venc_asc")}>
+              Voltar ao padrão
+            </Button>
+          )}
+        </label>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted-foreground">Vencimento de</span>
+          <Input
+            type="date"
+            className="h-8 w-36"
+            value={de}
+            onChange={(e) => setDe(e.target.value)}
+          />
+          <span className="text-muted-foreground">até</span>
+          <Input
+            type="date"
+            className="h-8 w-36"
+            value={ate}
+            onChange={(e) => setAte(e.target.value)}
+          />
+          <InfoTip>
+            Com um período escolhido, a lista mostra todas as contas que vencem nele, em qualquer
+            competência.
+          </InfoTip>
+          {ATALHOS_PERIODO.map((a) => (
+            <Button
+              key={a.rotulo}
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                const [d, f] = a.faixa();
+                setDe(d);
+                setAte(f);
+              }}
+            >
+              {a.rotulo}
+            </Button>
+          ))}
+          {periodoAtivo && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setDe("");
+                setAte("");
+              }}
+            >
+              Limpar período
+            </Button>
+          )}
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          className="ml-auto"
+          onClick={exportar}
+          disabled={lista.length === 0}
+        >
+          <Download className="size-4 mr-1.5" /> Exportar CSV
+        </Button>
       </div>
 
       {q.isLoading && <Carregando />}
@@ -305,11 +456,29 @@ function ContasAPagar() {
           <table className="w-full text-sm">
             <thead className="text-xs text-muted-foreground border-b">
               <tr>
-                <th className="text-left p-3">Vencimento</th>
+                <th className="text-left p-3">
+                  Vencimento{" "}
+                  <InfoTip>
+                    A competência (mês contábil da conta) é sempre o mês do vencimento. Clique na
+                    data para mudar.
+                  </InfoTip>
+                </th>
                 <th className="text-left p-3">Fornecedor e descrição</th>
                 <th className="text-left p-3">Categoria</th>
-                <th className="text-right p-3">Valor</th>
-                <th className="text-left p-3">Situação</th>
+                <th className="text-right p-3">
+                  Valor{" "}
+                  <InfoTip>
+                    “A definir” é uma conta já prevista, mas sem valor fechado. Clique no valor da
+                    linha para completar depois.
+                  </InfoTip>
+                </th>
+                <th className="text-left p-3">
+                  Situação{" "}
+                  <InfoTip>
+                    “Vencida” é uma conta a vencer cuja data já passou. “Paga” só aparece depois do
+                    registro do pagamento (próxima etapa).
+                  </InfoTip>
+                </th>
                 <th className="p-3" />
               </tr>
             </thead>
@@ -519,6 +688,79 @@ function paraFormulario(t: Titulo): Formulario {
   };
 }
 
+const CAMPOS_HISTORICO: Record<string, { rotulo: string; id?: boolean }> = {
+  parceiro_id: { rotulo: "Fornecedor", id: true },
+  descricao: { rotulo: "Descrição" },
+  numero_documento: { rotulo: "Nº do documento" },
+  categoria_id: { rotulo: "Categoria", id: true },
+  centro_custo_id: { rotulo: "Centro de custo", id: true },
+  vencimento: { rotulo: "Vencimento" },
+  valor_bruto: { rotulo: "Valor" },
+  valor_a_definir: { rotulo: "Valor a definir" },
+  situacao: { rotulo: "Situação" },
+  motivo_cancelamento: { rotulo: "Motivo do cancelamento" },
+};
+
+function textoCampo(campo: string, v: string | number | boolean | null | undefined) {
+  if (v === null || v === undefined || v === "") return "vazio";
+  if (typeof v === "boolean") return v ? "sim" : "não";
+  if (campo === "vencimento") return formatarData(String(v));
+  if (campo === "valor_bruto") return formatar(deBanco(String(v)));
+  return String(v);
+}
+
+function descreverEvento(e: EventoHistorico): string[] {
+  if (e.acao === "inclusao") return ["Conta cadastrada."];
+  const mudancas: string[] = [];
+  for (const [campo, def] of Object.entries(CAMPOS_HISTORICO)) {
+    const a = e.antes?.[campo] ?? null;
+    const d = e.depois?.[campo] ?? null;
+    if (a === d) continue;
+    mudancas.push(
+      def.id
+        ? `${def.rotulo} alterado.`
+        : `${def.rotulo}: ${textoCampo(campo, a)} → ${textoCampo(campo, d)}`,
+    );
+  }
+  return mudancas.length ? mudancas : ["Atualização sem mudança visível."];
+}
+
+function HistoricoConta({ id }: { id: string }) {
+  const ler = useServerFn(historicoTitulo);
+  const [aberto, setAberto] = useState(false);
+  const q = useQuery({
+    queryKey: ["titulos", "historico", id],
+    queryFn: () => ler({ data: { id } }),
+    enabled: aberto,
+  });
+  return (
+    <div className="rounded-lg border border-border">
+      <button
+        type="button"
+        className="flex w-full items-center gap-2 px-3 py-2 text-sm font-medium"
+        onClick={() => setAberto(!aberto)}
+      >
+        <History className="size-4" /> Histórico de alterações
+      </button>
+      {aberto && (
+        <ul className="space-y-2 border-t px-3 py-2 text-xs">
+          {q.isLoading && <li className="text-muted-foreground">Carregando…</li>}
+          {q.data?.map((e, i) => (
+            <li key={i}>
+              <div className="text-muted-foreground">
+                {formatarDataHora(e.quando)} · {e.quem}
+              </div>
+              {descreverEvento(e).map((linha) => (
+                <div key={linha}>{linha}</div>
+              ))}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 const CHAVE_RASCUNHO = "conta-pagar-nova";
 
 function DialogoConta({ inicial, fechar }: { inicial: Formulario; fechar: () => void }) {
@@ -663,7 +905,8 @@ function DialogoConta({ inicial, fechar }: { inicial: Formulario; fechar: () => 
               checked={f.valor_a_definir}
               onChange={(e) => set("valor_a_definir", e.target.checked)}
             />
-            Valor a definir (completo depois)
+            Valor a definir (completo depois){" "}
+            <InfoTip>Use quando a conta existe mas o valor ainda não foi fechado.</InfoTip>
           </label>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Nº do documento" htmlFor="ct-doc" hint="Opcional (nota, boleto).">
@@ -688,6 +931,7 @@ function DialogoConta({ inicial, fechar }: { inicial: Formulario; fechar: () => 
             </Field>
           </div>
         </form>
+        {inicial.id && <HistoricoConta id={inicial.id} />}
         <DialogFooter className="items-center">
           {alterado && (
             <span className="mr-auto text-xs text-amber-600">Alterações não salvas</span>

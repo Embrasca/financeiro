@@ -368,3 +368,26 @@ export const criarCentroRapido = createServerFn({ method: "POST" })
       return rows[0]!;
     }),
   );
+
+/* ---------- Histórico de alterações de uma conta (migração 0013) ---------- */
+
+export interface EventoHistorico {
+  quando: string;
+  quem: string;
+  acao: string;
+  antes: Record<string, string | number | boolean | null> | null;
+  depois: Record<string, string | number | boolean | null> | null;
+}
+
+export const historicoTitulo = createServerFn({ method: "GET" })
+  .middleware([comPerfil("financeiro.ler")])
+  .validator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) =>
+    context.banco(async (c) => {
+      const { rows } = await c.query<EventoHistorico>(
+        "SELECT quando::text, quem, acao, antes, depois FROM public.titulo_historico($1)",
+        [data.id],
+      );
+      return rows;
+    }),
+  );
