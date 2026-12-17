@@ -22,6 +22,7 @@ import { Field } from "@/components/campos";
 import { CabecalhoPagina, Carregando, ErroCarregamento, Vazio } from "@/components/estados";
 import { ComboSelect } from "@/components/combo-select";
 import { ImportarContas } from "@/components/importar-contas";
+import { InputDinheiro } from "@/components/input-dinheiro";
 import { InfoTip } from "@/components/info-tip";
 import { KpiCard } from "@/components/kpi-card";
 import { Badge } from "@/components/ui/badge";
@@ -679,6 +680,23 @@ function TextoEditavel({
     setEditando(false);
     if (v !== valor) void aoSalvar(v);
   };
+  if (alinhar === "right")
+    return (
+      <InputDinheiro
+        autoFocus
+        valor={v}
+        aoMudar={setV}
+        className="h-8 w-36 ml-auto"
+        onBlur={concluir}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") {
+            setV(valor);
+            setEditando(false);
+          }
+        }}
+      />
+    );
   return (
     <Input
       autoFocus
@@ -873,12 +891,13 @@ function DialogoConta({ inicial, fechar }: { inicial: Formulario; fechar: () => 
                 return id;
               }}
               rotuloCriar="Adicionar fornecedor"
-              placeholder="Buscar ou cadastrar fornecedor…"
+              placeholder="Buscar ou cadastrar fornecedor… (ex.: Imobiliária Central)"
             />
           </Field>
           <Field label="Descrição" htmlFor="ct-desc">
             <Input
               id="ct-desc"
+              placeholder="Ex.: Aluguel da sala, dezembro"
               value={f.descricao}
               onChange={(e) => set("descricao", e.target.value)}
               required
@@ -902,7 +921,7 @@ function DialogoConta({ inicial, fechar }: { inicial: Formulario; fechar: () => 
               aoEscolher={(v) => set("categoria_id", v)}
               aoCriar={op.criarCategoria}
               rotuloCriar="Adicionar categoria"
-              placeholder="Buscar ou criar categoria…"
+              placeholder="Buscar ou escolher categoria…"
             />
           </Field>
           <div className="grid grid-cols-2 gap-3">
@@ -916,14 +935,12 @@ function DialogoConta({ inicial, fechar }: { inicial: Formulario; fechar: () => 
               />
             </Field>
             <Field label="Valor (R$)" htmlFor="ct-valor">
-              <Input
+              <InputDinheiro
                 id="ct-valor"
-                inputMode="decimal"
-                className="text-right num"
-                value={f.valor_a_definir ? "" : f.valor}
+                valor={f.valor_a_definir ? "" : f.valor}
                 placeholder={f.valor_a_definir ? "a definir" : "0,00"}
                 disabled={f.valor_a_definir}
-                onChange={(e) => set("valor", e.target.value)}
+                aoMudar={(v) => set("valor", v)}
                 required={!f.valor_a_definir}
               />
             </Field>
@@ -942,6 +959,7 @@ function DialogoConta({ inicial, fechar }: { inicial: Formulario; fechar: () => 
             <Field label="Nº do documento" htmlFor="ct-doc" hint="Opcional (nota, boleto).">
               <Input
                 id="ct-doc"
+                placeholder="Ex.: NF 1234"
                 value={f.numero_documento}
                 onChange={(e) => set("numero_documento", e.target.value)}
                 maxLength={60}
@@ -1169,34 +1187,13 @@ function DialogoPagar({ titulo, fechar }: { titulo: Titulo; fechar: () => void }
           </Field>
           <div className="grid grid-cols-3 gap-3">
             <Field label="Juros (R$)" htmlFor="pg-juros">
-              <Input
-                id="pg-juros"
-                inputMode="decimal"
-                className="text-right num"
-                placeholder="0,00"
-                value={f.juros}
-                onChange={(e) => set("juros", e.target.value)}
-              />
+              <InputDinheiro id="pg-juros" valor={f.juros} aoMudar={(v) => set("juros", v)} />
             </Field>
             <Field label="Multa (R$)" htmlFor="pg-multa">
-              <Input
-                id="pg-multa"
-                inputMode="decimal"
-                className="text-right num"
-                placeholder="0,00"
-                value={f.multa}
-                onChange={(e) => set("multa", e.target.value)}
-              />
+              <InputDinheiro id="pg-multa" valor={f.multa} aoMudar={(v) => set("multa", v)} />
             </Field>
             <Field label="Desconto (R$)" htmlFor="pg-desc">
-              <Input
-                id="pg-desc"
-                inputMode="decimal"
-                className="text-right num"
-                placeholder="0,00"
-                value={f.desconto}
-                onChange={(e) => set("desconto", e.target.value)}
-              />
+              <InputDinheiro id="pg-desc" valor={f.desconto} aoMudar={(v) => set("desconto", v)} />
             </Field>
           </div>
           <div className="flex items-center justify-between rounded-md bg-muted px-3 py-2 text-sm">

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/campos";
 import { CabecalhoPagina, Carregando, ErroCarregamento, Vazio } from "@/components/estados";
+import { InputDinheiro } from "@/components/input-dinheiro";
 import { InfoTip } from "@/components/info-tip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -262,13 +263,10 @@ function DialogoConta({ inicial, fechar }: { inicial: Formulario; fechar: () => 
               />
             </Field>
             <Field label="Saldo inicial (R$)" htmlFor="cb-saldo">
-              <Input
+              <InputDinheiro
                 id="cb-saldo"
-                inputMode="decimal"
-                className="text-right num"
-                placeholder="0,00"
-                value={f.saldo_inicial}
-                onChange={(e) => set("saldo_inicial", e.target.value)}
+                valor={f.saldo_inicial}
+                aoMudar={(v) => set("saldo_inicial", v)}
               />
             </Field>
             <Field label="Data do saldo" htmlFor="cb-data">

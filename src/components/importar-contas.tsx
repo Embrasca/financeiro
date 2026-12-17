@@ -4,6 +4,7 @@ import { FileUp } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/campos";
+import { InputDinheiro } from "@/components/input-dinheiro";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -318,13 +319,11 @@ export function ImportarContas({
                           />
                         </td>
                         <td className="p-2 w-36">
-                          <Input
-                            inputMode="decimal"
-                            value={l.valor}
+                          <InputDinheiro
+                            valor={l.valor}
                             placeholder="a definir"
                             aria-label={`Valor de ${l.descricao}`}
-                            className="text-right num"
-                            onChange={(e) => mudar(l.chave, { valor: e.target.value })}
+                            aoMudar={(v) => mudar(l.chave, { valor: v })}
                           />
                         </td>
                         <td className="p-2 space-x-1 whitespace-nowrap">

@@ -85,7 +85,7 @@ export function ComboSelect({
             className,
           )}
         >
-          <span className={cn("truncate", !atual && "text-muted-foreground")}>
+          <span className={cn("truncate", !atual && "text-muted-foreground/60")}>
             {atual?.nome ?? placeholder}
           </span>
           <ChevronDown className="size-4 shrink-0 opacity-60" />
