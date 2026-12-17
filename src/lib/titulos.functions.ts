@@ -360,24 +360,30 @@ export const criarFornecedorRapido = createServerFn({ method: "POST" })
         nome: z.string().trim().min(2, "Digite ao menos 2 letras.").max(120),
         tipo: z.enum(["empresa", "pessoa"]).default("empresa"),
         documento: z.string().trim().max(30).default(""),
+        papel: z.enum(["fornecedor", "cliente"]).default("fornecedor"),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     const doc = interpretarDocumento(data.tipo, data.documento);
     return context.banco(async (c) => {
-      const existente = await c.query<{ id: string; razao_social: string }>(
-        `SELECT id, razao_social FROM parceiros
+      const existente = await c.query<{ id: string; razao_social: string; papel: string }>(
+        `SELECT id, razao_social, papel::text AS papel FROM parceiros
          WHERE lower(trim(razao_social)) = lower($1) OR ($2::text IS NOT NULL AND cpf_cnpj = $2)
          LIMIT 1`,
         [data.nome, doc.cpf_cnpj],
       );
-      if (existente.rows[0])
-        return { id: existente.rows[0].id, nome: existente.rows[0].razao_social, existia: true };
+      if (existente.rows[0]) {
+        const e = existente.rows[0];
+        // Já existe só com o outro papel (ex.: fornecedor que agora é cliente): vira "ambos".
+        if (e.papel !== "ambos" && e.papel !== data.papel)
+          await c.query("UPDATE parceiros SET papel = 'ambos' WHERE id = $1", [e.id]);
+        return { id: e.id, nome: e.razao_social, existia: true };
+      }
       const { rows } = await c.query<{ id: string }>(
         `INSERT INTO parceiros (razao_social, papel, cpf_cnpj, tipo_pessoa, mei)
-         VALUES ($1, 'fornecedor', $2, $3, $4) RETURNING id`,
-        [data.nome, doc.cpf_cnpj, doc.tipo_pessoa, doc.mei],
+         VALUES ($1, $5::papel_parceiro, $2, $3, $4) RETURNING id`,
+        [data.nome, doc.cpf_cnpj, doc.tipo_pessoa, doc.mei, data.papel],
       );
       return { id: rows[0]!.id, nome: data.nome, existia: false };
     });

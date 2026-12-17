@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Field } from "@/components/campos";
 import { ComboSelect } from "@/components/combo-select";
 import { CabecalhoPagina, Carregando, ErroCarregamento, Vazio } from "@/components/estados";
+import { DialogoParceiroRapido } from "@/components/dialogo-parceiro-rapido";
 import { InputDinheiro } from "@/components/input-dinheiro";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ import {
 import { deBanco, formatar } from "@/lib/dominio/dinheiro";
 import { formatarData } from "@/lib/dominio/formatos";
 import { exigirAcao } from "@/lib/guarda-rota";
+import { apagarRascunho, guardarRascunho, lerRascunho, useAvisoAoSair } from "@/lib/rascunho";
 import { useUsuario } from "@/lib/usuario";
 
 export const Route = createFileRoute("/_authenticated/contratos/")({
@@ -134,6 +136,7 @@ export interface FormContrato {
   primeiro_vencimento: string;
 }
 
+const CHAVE_RASCUNHO = "contrato-novo";
 const SELECT_CLASSE = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
 
 export const CONTRATO_VAZIO: FormContrato = {
@@ -162,9 +165,29 @@ export function DialogoContrato({
   const nav = useNavigate();
   const clientes = useQuery({ queryKey: ["opcoes-contrato"], queryFn: () => opcoes() });
   const salvar = useServerFn(salvarContrato);
-  const [f, setF] = useState(inicial);
-  const set = <K extends keyof FormContrato>(k: K, v: FormContrato[K]) => setF({ ...f, [k]: v });
-  const editando = !!f.id;
+  const editando = !!inicial.id;
+  // Contrato novo: se sobrou um rascunho (aba fechada sem querer), ele volta preenchido.
+  const [f, setF] = useState<FormContrato>(() => {
+    if (editando) return inicial;
+    const guardado = lerRascunho<FormContrato>(CHAVE_RASCUNHO);
+    return guardado ? { ...inicial, ...guardado, id: undefined } : inicial;
+  });
+  const [recuperado] = useState(() => !editando && lerRascunho(CHAVE_RASCUNHO) !== null);
+  const alterado = JSON.stringify(f) !== JSON.stringify(inicial);
+  useAvisoAoSair(alterado);
+  const set = <K extends keyof FormContrato>(k: K, v: FormContrato[K]) => {
+    const novo = { ...f, [k]: v };
+    setF(novo);
+    if (!editando) guardarRascunho(CHAVE_RASCUNHO, novo);
+  };
+  const tentarFechar = () => {
+    if (alterado && !window.confirm("Há alterações não salvas. Sair mesmo assim?")) return;
+    fechar();
+  };
+  const [pedido, setPedido] = useState<{
+    nome: string;
+    resolver: (id: string | null) => void;
+  } | null>(null);
 
   const m = useMutation({
     mutationFn: () =>
@@ -176,6 +199,7 @@ export function DialogoContrato({
         },
       }),
     onSuccess: async (r) => {
+      apagarRascunho(CHAVE_RASCUNHO);
       toast.success(editando ? "Contrato atualizado." : "Contrato criado.");
       await qc.invalidateQueries({ queryKey: ["contratos"] });
       await qc.invalidateQueries({ queryKey: ["contrato", r.id] });
@@ -186,135 +210,159 @@ export function DialogoContrato({
   });
 
   return (
-    <Dialog open onOpenChange={(a) => !a && !m.isPending && fechar()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{editando ? "Editar contrato" : "Novo contrato"}</DialogTitle>
-          <DialogDescription>
-            O contrato é a base: depois você acompanha parcelas a receber e custos na página dele.
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          id="form-contrato"
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            m.mutate();
-          }}
-        >
-          <Field label="Cliente" hint="Quem contratou. Cadastre em Clientes e fornecedores.">
-            <ComboSelect
-              valor={f.parceiro_id}
-              opcoes={clientes.data ?? []}
-              aoEscolher={(id) => set("parceiro_id", id)}
-              placeholder="Escolher cliente…"
-            />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Nome / objeto" htmlFor="ct-nome" hint="Ex.: Gestão ambiental da obra X.">
-              <Input
-                id="ct-nome"
-                required
-                maxLength={160}
-                value={f.nome}
-                onChange={(e) => set("nome", e.target.value)}
+    <>
+      <Dialog open onOpenChange={(a) => !a && !m.isPending && tentarFechar()}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editando ? "Editar contrato" : "Novo contrato"}</DialogTitle>
+            <DialogDescription>
+              O contrato é a base: depois você acompanha parcelas a receber e custos na página dele.
+            </DialogDescription>
+            {recuperado && (
+              <p className="text-xs text-muted-foreground">Rascunho anterior recuperado.</p>
+            )}
+          </DialogHeader>
+          <form
+            id="form-contrato"
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              m.mutate();
+            }}
+          >
+            <Field label="Cliente" hint="Quem contratou. Cadastre em Clientes e fornecedores.">
+              <ComboSelect
+                valor={f.parceiro_id}
+                opcoes={clientes.data ?? []}
+                aoEscolher={(id) => set("parceiro_id", id)}
+                aoCriar={(nome) =>
+                  new Promise<string | null>((resolver) => setPedido({ nome, resolver }))
+                }
+                rotuloCriar="Adicionar cliente"
+                placeholder="Buscar ou cadastrar cliente… (ex.: Arteris Fluminense)"
               />
             </Field>
-            <Field label="Número do contrato" htmlFor="ct-num" hint="Opcional.">
-              <Input
-                id="ct-num"
-                maxLength={60}
-                value={f.numero}
-                onChange={(e) => set("numero", e.target.value)}
-              />
-            </Field>
-          </div>
-          <div className="grid grid-cols-3 gap-3">
-            <Field label="Valor total (R$)" htmlFor="ct-valor">
-              <InputDinheiro
-                id="ct-valor"
-                valor={f.valor_total}
-                aoMudar={(v) => set("valor_total", v)}
-              />
-            </Field>
-            <Field label="Início" htmlFor="ct-ini">
-              <Input
-                id="ct-ini"
-                type="date"
-                required
-                value={f.inicio}
-                onChange={(e) => set("inicio", e.target.value)}
-              />
-            </Field>
-            <Field label="Fim" htmlFor="ct-fim" hint="Opcional.">
-              <Input
-                id="ct-fim"
-                type="date"
-                value={f.fim}
-                onChange={(e) => set("fim", e.target.value)}
-              />
-            </Field>
-          </div>
-          <Field label="Situação" htmlFor="ct-sit">
-            <select
-              id="ct-sit"
-              className={SELECT_CLASSE}
-              value={f.situacao}
-              onChange={(e) => set("situacao", e.target.value as FormContrato["situacao"])}
-            >
-              {Object.entries(ROTULO_SITUACAO_CONTRATO).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </Field>
-          {!editando && (
-            <div className="grid grid-cols-2 gap-3 rounded-md bg-muted/50 p-3">
+            <div className="grid grid-cols-2 gap-3">
               <Field
-                label="Gerar parcelas mensais"
-                htmlFor="ct-parc"
-                hint="0 = não gerar agora. Você poderá editar cada parcela depois."
+                label="Nome / objeto"
+                htmlFor="ct-nome"
+                hint="Ex.: Gestão ambiental da obra X."
               >
                 <Input
-                  id="ct-parc"
-                  type="number"
-                  min={0}
-                  max={120}
-                  value={f.parcelas}
-                  onChange={(e) => set("parcelas", Number(e.target.value) || 0)}
+                  id="ct-nome"
+                  required
+                  maxLength={160}
+                  value={f.nome}
+                  onChange={(e) => set("nome", e.target.value)}
                 />
               </Field>
-              <Field label="Primeiro vencimento" htmlFor="ct-pv">
+              <Field label="Número do contrato" htmlFor="ct-num" hint="Opcional.">
                 <Input
-                  id="ct-pv"
-                  type="date"
-                  disabled={f.parcelas === 0}
-                  required={f.parcelas > 0}
-                  value={f.primeiro_vencimento}
-                  onChange={(e) => set("primeiro_vencimento", e.target.value)}
+                  id="ct-num"
+                  maxLength={60}
+                  value={f.numero}
+                  onChange={(e) => set("numero", e.target.value)}
                 />
               </Field>
             </div>
-          )}
-          <Field label="Observações" htmlFor="ct-obs" hint="Opcional.">
-            <Input
-              id="ct-obs"
-              maxLength={1000}
-              value={f.observacao}
-              onChange={(e) => set("observacao", e.target.value)}
-            />
-          </Field>
-        </form>
-        <DialogFooter>
-          <Button variant="outline" onClick={fechar} disabled={m.isPending}>
-            Cancelar
-          </Button>
-          <Button type="submit" form="form-contrato" disabled={m.isPending}>
-            {m.isPending ? "Salvando…" : "Salvar"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            <div className="grid grid-cols-3 gap-3">
+              <Field label="Valor total (R$)" htmlFor="ct-valor" hint="Valor cheio do contrato.">
+                <InputDinheiro
+                  id="ct-valor"
+                  valor={f.valor_total}
+                  aoMudar={(v) => set("valor_total", v)}
+                />
+              </Field>
+              <Field label="Início" htmlFor="ct-ini">
+                <Input
+                  id="ct-ini"
+                  type="date"
+                  required
+                  value={f.inicio}
+                  onChange={(e) => set("inicio", e.target.value)}
+                />
+              </Field>
+              <Field label="Fim" htmlFor="ct-fim" hint="Opcional.">
+                <Input
+                  id="ct-fim"
+                  type="date"
+                  value={f.fim}
+                  onChange={(e) => set("fim", e.target.value)}
+                />
+              </Field>
+            </div>
+            <Field label="Situação" htmlFor="ct-sit">
+              <select
+                id="ct-sit"
+                className={SELECT_CLASSE}
+                value={f.situacao}
+                onChange={(e) => set("situacao", e.target.value as FormContrato["situacao"])}
+              >
+                {Object.entries(ROTULO_SITUACAO_CONTRATO).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {!editando && (
+              <div className="grid grid-cols-2 gap-3 rounded-md bg-muted/50 p-3">
+                <Field
+                  label="Gerar parcelas mensais"
+                  htmlFor="ct-parc"
+                  hint="0 = não gerar agora. Você poderá editar cada parcela depois."
+                >
+                  <Input
+                    id="ct-parc"
+                    type="number"
+                    min={0}
+                    max={120}
+                    value={f.parcelas}
+                    onChange={(e) => set("parcelas", Number(e.target.value) || 0)}
+                  />
+                </Field>
+                <Field label="Primeiro vencimento" htmlFor="ct-pv">
+                  <Input
+                    id="ct-pv"
+                    type="date"
+                    disabled={f.parcelas === 0}
+                    required={f.parcelas > 0}
+                    value={f.primeiro_vencimento}
+                    onChange={(e) => set("primeiro_vencimento", e.target.value)}
+                  />
+                </Field>
+              </div>
+            )}
+            <Field label="Observações" htmlFor="ct-obs" hint="Opcional.">
+              <Input
+                id="ct-obs"
+                maxLength={1000}
+                value={f.observacao}
+                onChange={(e) => set("observacao", e.target.value)}
+              />
+            </Field>
+          </form>
+          <DialogFooter>
+            <Button variant="outline" onClick={tentarFechar} disabled={m.isPending}>
+              Cancelar
+            </Button>
+            <Button type="submit" form="form-contrato" disabled={m.isPending}>
+              {m.isPending ? "Salvando…" : "Salvar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {pedido && (
+        <DialogoParceiroRapido
+          nome={pedido.nome}
+          papel="cliente"
+          concluir={async (id) => {
+            if (id) await qc.invalidateQueries({ queryKey: ["opcoes-contrato"] });
+            pedido.resolver(id);
+            setPedido(null);
+          }}
+        />
+      )}
+    </>
   );
 }
