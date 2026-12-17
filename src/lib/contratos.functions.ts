@@ -43,6 +43,7 @@ export interface ContratoLinha {
   nome: string;
   numero: string | null;
   cliente: string;
+  cliente_logo_id: string | null;
   valor_total: string;
   inicio: string;
   fim: string | null;
@@ -65,7 +66,8 @@ export const listarContratos = createServerFn({ method: "GET" })
   .handler(async ({ context }) =>
     context.banco(async (db) => {
       const { rows } = await db.query<ContratoLinha>(
-        `SELECT c.id, c.nome, c.numero, p.razao_social AS cliente, c.valor_total::text, c.inicio::text,
+        `SELECT c.id, c.nome, c.numero, p.razao_social AS cliente, p.logo_anexo_id::text AS cliente_logo_id,
+                c.valor_total::text, c.inicio::text,
                 c.fim::text, c.situacao::text AS situacao,
                 coalesce((SELECT sum(b.valor_total) FROM titulos t JOIN baixas b ON b.titulo_id = t.id
                           WHERE t.contrato_id = c.id AND t.natureza = 'receber'), 0)::text AS recebido,
@@ -205,6 +207,7 @@ export interface DetalheContrato {
     id: string;
     parceiro_id: string;
     cliente: string;
+    cliente_logo_id: string | null;
     nome: string;
     numero: string | null;
     /** Valor atual (original + aditivos assinados). */
@@ -247,7 +250,8 @@ export const detalheContrato = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) =>
     context.banco(async (db): Promise<DetalheContrato> => {
       const ct = await db.query<DetalheContrato["contrato"]>(
-        `SELECT c.id, c.parceiro_id, p.razao_social AS cliente, c.nome, c.numero, c.valor_total::text,
+        `SELECT c.id, c.parceiro_id, p.razao_social AS cliente,
+                p.logo_anexo_id::text AS cliente_logo_id, c.nome, c.numero, c.valor_total::text,
                 c.valor_original::text, c.inicio::text, c.fim::text, c.situacao::text AS situacao, c.observacao
          FROM contratos c JOIN parceiros p ON p.id = c.parceiro_id WHERE c.id = $1`,
         [data.id],

@@ -17,7 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ContatosParceiro, LogoParceiro } from "@/components/parceiro-extras";
+import { ContatosParceiro, LogoMini, LogoParceiro } from "@/components/parceiro-extras";
 import { formatarDocumento } from "@/lib/dominio/documento";
 import { exigirAcao } from "@/lib/guarda-rota";
 import {
@@ -242,10 +242,19 @@ function Parceiros() {
                 return (
                   <tr key={p.id} className={`border-t ${p.ativo ? "" : "opacity-50"}`}>
                     <td className="p-3">
-                      <div className="font-medium">{p.razao_social}</div>
-                      {p.nome_fantasia && (
-                        <div className="text-xs text-muted-foreground">{p.nome_fantasia}</div>
-                      )}
+                      <div className="flex items-center gap-3">
+                        <LogoMini
+                          logoId={p.logo_anexo_id}
+                          nome={p.razao_social}
+                          className="size-9"
+                        />
+                        <div>
+                          <div className="font-medium">{p.razao_social}</div>
+                          {p.nome_fantasia && (
+                            <div className="text-xs text-muted-foreground">{p.nome_fantasia}</div>
+                          )}
+                        </div>
+                      </div>
                     </td>
                     <td className="p-3">
                       <Badge variant={cl.variante}>{cl.texto}</Badge>

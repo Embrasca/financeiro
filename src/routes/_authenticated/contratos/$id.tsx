@@ -17,7 +17,8 @@ import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/campos";
 import { DialogoBaixa } from "@/components/dialogo-baixa";
-import { CabecalhoPagina, Carregando, ErroCarregamento } from "@/components/estados";
+import { Carregando, ErroCarregamento } from "@/components/estados";
+import { LogoClicavel } from "@/components/parceiro-extras";
 import { InputDinheiro } from "@/components/input-dinheiro";
 import { KpiCard } from "@/components/kpi-card";
 import { Badge } from "@/components/ui/badge";
@@ -122,18 +123,30 @@ function PaginaContrato() {
       >
         <ArrowLeft className="size-4" /> Todos os contratos
       </Link>
-      <CabecalhoPagina
-        titulo={`${c.cliente} · ${c.nome}`}
-        subtitulo={`${c.numero ? `Contrato nº ${c.numero} · ` : ""}Vigência ${formatarData(c.inicio)} → ${c.fim ? formatarData(c.fim) : "sem fim"} · ${ROTULO_SITUACAO_CONTRATO[c.situacao]}`}
-        icone={FileSignature}
-        acoes={
-          editavel && (
-            <Button variant="outline" onClick={() => setEditando(true)}>
-              <Pencil className="size-4 mr-1" /> Editar contrato
-            </Button>
-          )
-        }
-      />
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <LogoClicavel
+            parceiroId={c.parceiro_id}
+            logoId={c.cliente_logo_id}
+            nome={c.cliente}
+            editavel={pode("parceiros.editar")}
+          />
+          <div>
+            <h1 className="text-3xl font-display font-semibold tracking-tight">
+              {c.cliente} · {c.nome}
+            </h1>
+            <p className="text-muted-foreground mt-0.5">
+              {c.numero ? `Contrato nº ${c.numero} · ` : ""}Vigência {formatarData(c.inicio)} →{" "}
+              {c.fim ? formatarData(c.fim) : "sem fim"} · {ROTULO_SITUACAO_CONTRATO[c.situacao]}
+            </p>
+          </div>
+        </div>
+        {editavel && (
+          <Button variant="outline" onClick={() => setEditando(true)}>
+            <Pencil className="size-4 mr-1" /> Editar contrato
+          </Button>
+        )}
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard

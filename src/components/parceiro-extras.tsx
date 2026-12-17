@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Building2, Pencil, Plus } from "lucide-react";
+import { Building2, Camera, Pencil, Plus } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/campos";
@@ -236,5 +236,109 @@ function FormContato({
         </Button>
       </div>
     </div>
+  );
+}
+
+/** Miniatura do logo (só exibe): lista de clientes, contratos etc. */
+export function LogoMini({
+  logoId,
+  nome,
+  className = "size-8",
+}: {
+  logoId: string | null;
+  nome: string;
+  className?: string;
+}) {
+  return (
+    <span
+      className={`inline-grid shrink-0 place-items-center overflow-hidden rounded-lg border border-border bg-muted ${className}`}
+    >
+      {logoId ? (
+        <img
+          src={`/api/anexos/${logoId}`}
+          alt={`Logo de ${nome}`}
+          className="size-full object-contain"
+        />
+      ) : (
+        <Building2 className="size-1/2 text-muted-foreground" />
+      )}
+    </span>
+  );
+}
+
+/** Logo clicável: passa o mouse, aparece a câmera; clica, escolhe a imagem e já troca. */
+export function LogoClicavel({
+  parceiroId,
+  logoId,
+  nome,
+  editavel,
+}: {
+  parceiroId: string;
+  logoId: string | null;
+  nome: string;
+  editavel: boolean;
+}) {
+  const definir = useServerFn(definirLogo);
+  const qc = useQueryClient();
+  const arquivo = useRef<HTMLInputElement>(null);
+  const m = useMutation({
+    mutationFn: async (arq: File) => {
+      const hoje = new Date().toISOString().slice(0, 10);
+      const r = await enviarAnexo(arq, {
+        entidade: "parceiro",
+        entidade_id: parceiroId,
+        tipo_documento: "LOGO",
+        tipo_pasta: "contratos",
+        competencia: `${hoje.slice(0, 7)}-01`,
+        data: hoje,
+        parceiro: nome,
+        descricao: "Logo",
+      });
+      await definir({ data: { parceiro_id: parceiroId, anexo_id: r.id } });
+    },
+    onSuccess: async () => {
+      toast.success("Logo atualizado.");
+      await qc.invalidateQueries({ queryKey: ["contrato"] });
+      await qc.invalidateQueries({ queryKey: ["contratos"] });
+      await qc.invalidateQueries({ queryKey: ["parceiros"] });
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const tamanho = "size-16";
+  if (!editavel) return <LogoMini logoId={logoId} nome={nome} className={tamanho} />;
+  return (
+    <>
+      <button
+        type="button"
+        title={logoId ? "Trocar logo" : "Adicionar logo"}
+        disabled={m.isPending}
+        onClick={() => arquivo.current?.click()}
+        className={`group relative inline-grid shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-muted ${tamanho}`}
+      >
+        {logoId ? (
+          <img
+            src={`/api/anexos/${logoId}`}
+            alt={`Logo de ${nome}`}
+            className="size-full object-contain"
+          />
+        ) : (
+          <Building2 className="size-7 text-muted-foreground" />
+        )}
+        <span className="absolute inset-0 grid place-items-center bg-foreground/55 text-background opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+          {m.isPending ? <span className="text-xs">Enviando…</span> : <Camera className="size-5" />}
+        </span>
+      </button>
+      <input
+        ref={arquivo}
+        type="file"
+        accept=".png,.jpg,.jpeg"
+        className="hidden"
+        onChange={(e) => {
+          const arq = e.target.files?.[0];
+          if (arq) m.mutate(arq);
+          e.target.value = "";
+        }}
+      />
+    </>
   );
 }

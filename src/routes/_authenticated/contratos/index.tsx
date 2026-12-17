@@ -8,6 +8,7 @@ import { Field } from "@/components/campos";
 import { ComboSelect } from "@/components/combo-select";
 import { CabecalhoPagina, Carregando, ErroCarregamento, Vazio } from "@/components/estados";
 import { DialogoParceiroRapido } from "@/components/dialogo-parceiro-rapido";
+import { LogoMini } from "@/components/parceiro-extras";
 import { InputDinheiro } from "@/components/input-dinheiro";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -85,14 +86,21 @@ function Contratos() {
               {q.data.map((c) => (
                 <tr key={c.id} className="border-b border-border last:border-0 hover:bg-muted/40">
                   <td className="p-3">
-                    <Link
-                      to="/contratos/$id"
-                      params={{ id: c.id }}
-                      className="font-medium text-primary hover:underline"
-                    >
-                      {c.cliente} · {c.nome}
-                    </Link>
-                    {c.numero && <div className="text-xs text-muted-foreground">Nº {c.numero}</div>}
+                    <div className="flex items-center gap-3">
+                      <LogoMini logoId={c.cliente_logo_id} nome={c.cliente} className="size-9" />
+                      <div>
+                        <Link
+                          to="/contratos/$id"
+                          params={{ id: c.id }}
+                          className="font-medium text-primary hover:underline"
+                        >
+                          {c.cliente} · {c.nome}
+                        </Link>
+                        {c.numero && (
+                          <div className="text-xs text-muted-foreground">Nº {c.numero}</div>
+                        )}
+                      </div>
+                    </div>
                   </td>
                   <td className="p-3 whitespace-nowrap">
                     {formatarData(c.inicio)} → {c.fim ? formatarData(c.fim) : "sem fim"}
