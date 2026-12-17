@@ -23,6 +23,7 @@ export const TIPOS_PASTA = {
   impostos: "Impostos e Guias",
   folha: "Folha e Encargos",
   fechamento: "Fechamento",
+  contratos: "Contratos",
 } as const;
 export type TipoPasta = keyof typeof TIPOS_PASTA;
 

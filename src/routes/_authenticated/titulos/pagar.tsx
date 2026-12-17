@@ -16,7 +16,7 @@ import {
   Receipt,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/campos";
 import { CabecalhoPagina, Carregando, ErroCarregamento, Vazio } from "@/components/estados";
@@ -36,8 +36,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { opcoesBaixa, registrarBaixa } from "@/lib/baixas.functions";
-import { ACCEPT_UPLOAD, enviarAnexo } from "@/lib/upload";
+import { DialogoBaixa } from "@/components/dialogo-baixa";
 import { useCompetencia } from "@/lib/competencia-context";
 import { rotuloCompetencia } from "@/lib/dominio/competencia";
 import { deBanco, deTexto, formatar } from "@/lib/dominio/dinheiro";
@@ -61,8 +60,14 @@ import { useUsuario } from "@/lib/usuario";
 
 export const Route = createFileRoute("/_authenticated/titulos/pagar")({
   beforeLoad: exigirAcao("financeiro.ler"),
-  validateSearch: (b: Record<string, unknown>): { acao?: "nova" | "importar" } =>
-    b.acao === "nova" || b.acao === "importar" ? { acao: b.acao } : {},
+  validateSearch: (
+    b: Record<string, unknown>,
+  ): { acao?: "nova" | "importar"; contrato?: string } => ({
+    ...(b.acao === "nova" || b.acao === "importar" ? { acao: b.acao } : {}),
+    ...(typeof b.contrato === "string" && /^[0-9a-f-]{36}$/.test(b.contrato)
+      ? { contrato: b.contrato }
+      : {}),
+  }),
   head: () => ({ meta: [{ title: "Contas a pagar — Embrasca Financeiro" }] }),
   component: ContasAPagar,
 });
@@ -135,6 +140,8 @@ interface Formulario {
   vencimento: string;
   valor: string;
   valor_a_definir: boolean;
+  contrato_id: string;
+  contrato_custo_id: string;
 }
 
 const VAZIO: Formulario = {
@@ -146,6 +153,8 @@ const VAZIO: Formulario = {
   vencimento: "",
   valor: "",
   valor_a_definir: false,
+  contrato_id: "",
+  contrato_custo_id: "",
 };
 
 const centavos = (t: Titulo) => deBanco(t.valor_bruto);
@@ -203,10 +212,10 @@ function ContasAPagar() {
   const [filtro, setFiltro] = useState<Filtro>("abertas");
   const [todosOsMeses, setTodosOsMeses] = useState(false);
   // Atalhos do Painel (?acao=nova|importar) abrem a janela pedida já na entrada da tela.
-  const { acao } = Route.useSearch();
+  const { acao, contrato: contratoDaUrl } = Route.useSearch();
   const navegar = useNavigate();
   const [editando, setEditando] = useState<Formulario | null>(() =>
-    acao === "nova" && editavel ? { ...VAZIO } : null,
+    acao === "nova" && editavel ? { ...VAZIO, contrato_id: contratoDaUrl ?? "" } : null,
   );
   const [cancelando, setCancelando] = useState<Titulo | null>(null);
   const [pagando, setPagando] = useState<Titulo | null>(null);
@@ -629,7 +638,20 @@ function ContasAPagar() {
 
       {editando && <DialogoConta inicial={editando} fechar={() => setEditando(null)} />}
       {op.dialogoFornecedor}
-      {pagando && <DialogoPagar titulo={pagando} fechar={() => setPagando(null)} />}
+      {pagando && (
+        <DialogoBaixa
+          natureza="pagar"
+          titulo={{
+            id: pagando.id,
+            parceiro: pagando.parceiro,
+            descricao: pagando.descricao,
+            vencimento: pagando.vencimento,
+            valor: centavos(pagando),
+            numero_documento: pagando.numero_documento,
+          }}
+          fechar={() => setPagando(null)}
+        />
+      )}
       {cancelando && <DialogoCancelar titulo={cancelando} fechar={() => setCancelando(null)} />}
       {importando && (
         <ImportarContas competencia={competencia} fechar={() => setImportando(false)} />
@@ -723,6 +745,8 @@ function paraFormulario(t: Titulo): Formulario {
       ? ""
       : (c / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
     valor_a_definir: t.valor_a_definir,
+    contrato_id: t.contrato_id ?? "",
+    contrato_custo_id: t.contrato_custo_id ?? "",
   };
 }
 
@@ -971,6 +995,35 @@ function DialogoConta({ inicial, fechar }: { inicial: Formulario; fechar: () => 
                 />
               </Field>
             </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Field
+                label="Contrato"
+                htmlFor="ct-contrato"
+                hint="Opcional. Liga este custo a um contrato."
+              >
+                <ComboSelect
+                  id="ct-contrato"
+                  valor={f.contrato_id}
+                  opcoes={(op.dados?.contratos ?? []).map((c) => ({ id: c.id, nome: c.nome }))}
+                  aoEscolher={(v) => setF({ ...f, contrato_id: v, contrato_custo_id: "" })}
+                  placeholder="Nenhum"
+                  limpavel
+                  vazio="Contrato não encontrado."
+                />
+              </Field>
+              <Field label="Rubrica de custo do contrato" htmlFor="ct-rubrica" hint="Opcional.">
+                <ComboSelect
+                  id="ct-rubrica"
+                  valor={f.contrato_custo_id}
+                  opcoes={op.dados?.contratos.find((c) => c.id === f.contrato_id)?.custos ?? []}
+                  aoEscolher={(v) => set("contrato_custo_id", v)}
+                  placeholder="Nenhuma"
+                  limpavel
+                  desabilitado={!f.contrato_id}
+                  vazio="Este contrato ainda não tem rubricas."
+                />
+              </Field>
+            </div>
           </form>
           {inicial.id && <HistoricoConta id={inicial.id} />}
           <DialogFooter className="items-center">
@@ -1043,186 +1096,6 @@ function DialogoCancelar({ titulo, fechar }: { titulo: Titulo; fechar: () => voi
           </Button>
           <Button type="submit" form="form-cancelar" variant="destructive" disabled={m.isPending}>
             Cancelar conta
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function DialogoPagar({ titulo, fechar }: { titulo: Titulo; fechar: () => void }) {
-  const opcoes = useServerFn(opcoesBaixa);
-  const qb = useQuery({ queryKey: ["opcoes-baixa"], queryFn: () => opcoes() });
-  const registrar = useServerFn(registrarBaixa);
-  const qc = useQueryClient();
-  const arquivo = useRef<HTMLInputElement>(null);
-  // O id da baixa nasce aqui: o comprovante é enviado já apontando para ele (e não é reenviado numa nova tentativa).
-  const [baixaId] = useState(() => crypto.randomUUID());
-  const anexoEnviado = useRef<string | null>(null);
-  const [f, setF] = useState({
-    data_efetiva: new Date().toISOString().slice(0, 10),
-    conta_bancaria_id: "",
-    juros: "",
-    multa: "",
-    desconto: "",
-    observacao: "",
-  });
-  const set = (k: keyof typeof f, v: string) => setF({ ...f, [k]: v });
-  const principal = centavos(titulo);
-  const parte = (t: string) => {
-    try {
-      return t.trim() ? deTexto(t) : 0;
-    } catch {
-      return 0;
-    }
-  };
-  const total = principal + parte(f.juros) + parte(f.multa) - parte(f.desconto);
-
-  const m = useMutation({
-    mutationFn: async () => {
-      const arq = arquivo.current?.files?.[0];
-      if (!anexoEnviado.current) {
-        if (!arq) throw new Error("Envie o comprovante do pagamento.");
-        const r = await enviarAnexo(arq, {
-          entidade: "baixa",
-          entidade_id: baixaId,
-          tipo_documento: "COMPROVANTE",
-          tipo_pasta: "contas_pagar",
-          competencia: `${f.data_efetiva.slice(0, 7)}-01`,
-          data: f.data_efetiva,
-          numero: titulo.numero_documento ?? undefined,
-          parceiro: titulo.parceiro,
-          valor_centavos: total,
-          descricao: titulo.descricao,
-        });
-        anexoEnviado.current = r.id;
-      }
-      return registrar({
-        data: {
-          id: baixaId,
-          titulo_id: titulo.id,
-          data_efetiva: f.data_efetiva,
-          conta_bancaria_id: f.conta_bancaria_id,
-          juros: f.juros,
-          multa: f.multa,
-          desconto: f.desconto,
-          observacao: f.observacao,
-          comprovante_anexo_id: anexoEnviado.current,
-        },
-      });
-    },
-    onSuccess: async () => {
-      toast.success("Pagamento registrado.");
-      await qc.invalidateQueries({ queryKey: ["titulos"] });
-      fechar();
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
-  return (
-    <Dialog open onOpenChange={(a) => !a && !m.isPending && fechar()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Registrar pagamento</DialogTitle>
-          <DialogDescription>
-            {titulo.parceiro} · {titulo.descricao}. Vencimento {formatarData(titulo.vencimento)}. O
-            pagamento não pode ser desfeito depois: confira os dados e anexe o comprovante.
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          id="form-pagar"
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!f.conta_bancaria_id) {
-              toast.error("Escolha a conta bancária.");
-              return;
-            }
-            m.mutate();
-          }}
-        >
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Data do pagamento" htmlFor="pg-data">
-              <Input
-                id="pg-data"
-                type="date"
-                required
-                value={f.data_efetiva}
-                onChange={(e) => set("data_efetiva", e.target.value)}
-              />
-            </Field>
-            <Field
-              label="Conta bancária"
-              htmlFor="pg-banco"
-              hint={
-                qb.data && qb.data.length === 0 ? "Cadastre uma em Contas bancárias." : undefined
-              }
-            >
-              <select
-                id="pg-banco"
-                className={SELECT_CLASSE}
-                required
-                value={f.conta_bancaria_id}
-                onChange={(e) => set("conta_bancaria_id", e.target.value)}
-              >
-                <option value="">Escolher…</option>
-                {qb.data?.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nome}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </div>
-          <Field label="Valor da conta">
-            <div className="h-9 rounded-md border border-input bg-muted px-3 text-sm leading-9 text-right num">
-              {formatar(principal)}
-            </div>
-          </Field>
-          <div className="grid grid-cols-3 gap-3">
-            <Field label="Juros (R$)" htmlFor="pg-juros">
-              <InputDinheiro id="pg-juros" valor={f.juros} aoMudar={(v) => set("juros", v)} />
-            </Field>
-            <Field label="Multa (R$)" htmlFor="pg-multa">
-              <InputDinheiro id="pg-multa" valor={f.multa} aoMudar={(v) => set("multa", v)} />
-            </Field>
-            <Field label="Desconto (R$)" htmlFor="pg-desc">
-              <InputDinheiro id="pg-desc" valor={f.desconto} aoMudar={(v) => set("desconto", v)} />
-            </Field>
-          </div>
-          <div className="flex items-center justify-between rounded-md bg-muted px-3 py-2 text-sm">
-            <span>Total pago</span>
-            <strong className="num">{formatar(total)}</strong>
-          </div>
-          <Field
-            label="Comprovante"
-            htmlFor="pg-arq"
-            hint="Obrigatório. PDF, JPG ou PNG, até 20 MB. Fica guardado no SharePoint."
-          >
-            <input
-              id="pg-arq"
-              ref={arquivo}
-              type="file"
-              accept={ACCEPT_UPLOAD}
-              required
-              className="block w-full text-sm"
-            />
-          </Field>
-          <Field label="Observação" htmlFor="pg-obs" hint="Opcional.">
-            <Input
-              id="pg-obs"
-              maxLength={300}
-              value={f.observacao}
-              onChange={(e) => set("observacao", e.target.value)}
-            />
-          </Field>
-        </form>
-        <DialogFooter>
-          <Button variant="outline" onClick={fechar} disabled={m.isPending}>
-            Cancelar
-          </Button>
-          <Button type="submit" form="form-pagar" disabled={m.isPending || total <= 0}>
-            {m.isPending ? "Registrando…" : "Registrar pagamento"}
           </Button>
         </DialogFooter>
       </DialogContent>

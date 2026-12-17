@@ -6,6 +6,7 @@ import {
   CalendarCheck,
   CheckSquare,
   FileDown,
+  FileSignature,
   FileSpreadsheet,
   FolderTree,
   HandCoins,
@@ -65,6 +66,12 @@ const NAV: ItemNav[] = [
     to: "/titulos/pagar",
     rotulo: "Contas a pagar",
     icone: Receipt,
+    acao: "financeiro.ler",
+  },
+  {
+    to: "/contratos",
+    rotulo: "Contratos",
+    icone: FileSignature,
     acao: "financeiro.ler",
   },
   {

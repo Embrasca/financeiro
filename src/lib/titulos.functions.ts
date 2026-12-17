@@ -35,6 +35,9 @@ export interface Titulo {
   /** Preenchidos quando a conta já foi paga (baixa). */
   data_pagamento: string | null;
   valor_pago: string | null;
+  contrato_id: string | null;
+  contrato_custo_id: string | null;
+  contrato: string | null;
 }
 
 const HOJE = "(now() AT TIME ZONE 'America/Sao_Paulo')::date";
@@ -52,8 +55,10 @@ export const listarTitulosPagar = createServerFn({ method: "GET" })
                 t.situacao::text AS situacao_gravada, t.motivo_cancelamento, t.origem,
                 CASE WHEN t.situacao = 'prevista' AND t.vencimento < ${HOJE}
                      THEN (${HOJE} - t.vencimento) ELSE 0 END AS dias_atraso,
-                bx.data_efetiva::text AS data_pagamento, bx.valor_total::text AS valor_pago
+                bx.data_efetiva::text AS data_pagamento, bx.valor_total::text AS valor_pago,
+                t.contrato_id, t.contrato_custo_id, ct.nome AS contrato
          FROM titulos t
+         LEFT JOIN contratos ct ON ct.id = t.contrato_id
          JOIN parceiros p ON p.id = t.parceiro_id
          JOIN categorias cat ON cat.id = t.categoria_id
          LEFT JOIN baixas bx ON bx.titulo_id = t.id
@@ -65,6 +70,7 @@ export const listarTitulosPagar = createServerFn({ method: "GET" })
   );
 
 export interface OpcoesTitulo {
+  contratos: { id: string; nome: string; custos: { id: string; nome: string }[] }[];
   parceiros: { id: string; nome: string }[];
   categorias: { id: string; nome: string; sem_conta: boolean }[];
   centros: { id: string; rotulo: string }[];
@@ -86,7 +92,27 @@ export const opcoesTituloPagar = createServerFn({ method: "GET" })
       const centros = await c.query<{ id: string; rotulo: string }>(
         `SELECT id, codigo || ' · ' || nome AS rotulo FROM centros_custo WHERE ativo ORDER BY codigo`,
       );
-      return { parceiros: parceiros.rows, categorias: categorias.rows, centros: centros.rows };
+      const ct = await c.query<{ id: string; nome: string }>(
+        `SELECT ct.id, ct.nome || ' · ' || p.razao_social AS nome FROM contratos ct
+         JOIN parceiros p ON p.id = ct.parceiro_id
+         WHERE ct.situacao <> 'encerrado' ORDER BY lower(ct.nome)`,
+      );
+      const cu = await c.query<{ id: string; contrato_id: string; nome: string }>(
+        `SELECT id, contrato_id, descricao AS nome FROM contrato_custos
+         WHERE ativo AND NOT rateio ORDER BY lower(descricao)`,
+      );
+      const contratos = ct.rows.map((x) => ({
+        ...x,
+        custos: cu.rows
+          .filter((r) => r.contrato_id === x.id)
+          .map((r) => ({ id: r.id, nome: r.nome })),
+      }));
+      return {
+        parceiros: parceiros.rows,
+        categorias: categorias.rows,
+        centros: centros.rows,
+        contratos,
+      };
     }),
   );
 
@@ -121,6 +147,9 @@ const campos = z.object({
   /** Vazio quando "valor a definir". */
   valor: z.string().trim().max(30),
   valor_a_definir: z.boolean(),
+  /** Contrato ao qual o custo pertence (opcional) e a rubrica de custo dele. */
+  contrato_id: uuidOuNulo.default(null),
+  contrato_custo_id: uuidOuNulo.default(null),
 });
 
 function valorDoFormulario(valor: string, aDefinir: boolean): string {
@@ -154,12 +183,15 @@ export const salvarTituloPagar = createServerFn({ method: "POST" })
         data.vencimento,
         valor,
         data.valor_a_definir,
+        data.contrato_id,
+        data.contrato_custo_id,
       ];
       if (!data.id) {
         const { rows } = await c.query<{ id: string }>(
           `INSERT INTO titulos (natureza, parceiro_id, descricao, numero_documento, categoria_id,
-                                centro_custo_id, competencia, vencimento, valor_bruto, valor_a_definir)
-           VALUES ('pagar', $1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+                                centro_custo_id, competencia, vencimento, valor_bruto, valor_a_definir,
+                                contrato_id, contrato_custo_id)
+           VALUES ('pagar', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
           v,
         );
         return { id: rows[0]!.id };
@@ -167,8 +199,8 @@ export const salvarTituloPagar = createServerFn({ method: "POST" })
       const r = await c.query(
         `UPDATE titulos SET parceiro_id = $1, descricao = $2, numero_documento = $3,
                 categoria_id = $4, centro_custo_id = $5, competencia = $6, vencimento = $7,
-                valor_bruto = $8, valor_a_definir = $9
-         WHERE id = $10 AND natureza = 'pagar'`,
+                valor_bruto = $8, valor_a_definir = $9, contrato_id = $10, contrato_custo_id = $11
+         WHERE id = $12 AND natureza = 'pagar'`,
         [...v, data.id],
       );
       if (!r.rowCount) throw naoEncontrado();

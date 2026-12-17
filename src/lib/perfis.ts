@@ -75,6 +75,7 @@ export const ENTIDADES_ANEXO = [
   "exportacao",
   "caixa_entrada",
   "teste_integracao",
+  "contrato",
 ] as const;
 export type EntidadeAnexo = (typeof ENTIDADES_ANEXO)[number];
 

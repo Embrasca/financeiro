@@ -28,6 +28,8 @@ import { Route as AuthenticatedAdminUsuariosRouteImport } from './routes/_authen
 import { Route as AuthenticatedCadastrosCategoriasRouteImport } from './routes/_authenticated/cadastros/categorias'
 import { Route as AuthenticatedCadastrosContasBancariasRouteImport } from './routes/_authenticated/cadastros/contas-bancarias'
 import { Route as AuthenticatedCadastrosParceirosRouteImport } from './routes/_authenticated/cadastros/parceiros'
+import { Route as AuthenticatedContratosIndexRouteImport } from './routes/_authenticated/contratos/index'
+import { Route as AuthenticatedContratosIdRouteImport } from './routes/_authenticated/contratos/$id'
 import { Route as AuthenticatedTitulosPagarRouteImport } from './routes/_authenticated/titulos/pagar'
 import { Route as ApiAnexosIndexRouteImport } from './routes/api/anexos/index'
 import { Route as ApiAnexosIdRouteImport } from './routes/api/anexos/$id'
@@ -135,6 +137,18 @@ const AuthenticatedCadastrosParceirosRoute =
     path: '/cadastros/parceiros',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedContratosIndexRoute =
+  AuthenticatedContratosIndexRouteImport.update({
+    id: '/contratos/',
+    path: '/contratos/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedContratosIdRoute =
+  AuthenticatedContratosIdRouteImport.update({
+    id: '/contratos/$id',
+    path: '/contratos/$id',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedTitulosPagarRoute =
   AuthenticatedTitulosPagarRouteImport.update({
     id: '/titulos/pagar',
@@ -176,9 +190,11 @@ export interface FileRoutesByFullPath {
   '/cadastros/categorias': typeof AuthenticatedCadastrosCategoriasRoute
   '/cadastros/contas-bancarias': typeof AuthenticatedCadastrosContasBancariasRoute
   '/cadastros/parceiros': typeof AuthenticatedCadastrosParceirosRoute
+  '/contratos/$id': typeof AuthenticatedContratosIdRoute
   '/titulos/pagar': typeof AuthenticatedTitulosPagarRoute
   '/api/anexos/$id': typeof ApiAnexosIdRoute
   '/api/rotinas/$rotina': typeof ApiRotinasRotinaRoute
+  '/contratos/': typeof AuthenticatedContratosIndexRoute
   '/api/anexos/': typeof ApiAnexosIndexRoute
 }
 export interface FileRoutesByTo {
@@ -200,9 +216,11 @@ export interface FileRoutesByTo {
   '/cadastros/categorias': typeof AuthenticatedCadastrosCategoriasRoute
   '/cadastros/contas-bancarias': typeof AuthenticatedCadastrosContasBancariasRoute
   '/cadastros/parceiros': typeof AuthenticatedCadastrosParceirosRoute
+  '/contratos/$id': typeof AuthenticatedContratosIdRoute
   '/titulos/pagar': typeof AuthenticatedTitulosPagarRoute
   '/api/anexos/$id': typeof ApiAnexosIdRoute
   '/api/rotinas/$rotina': typeof ApiRotinasRotinaRoute
+  '/contratos': typeof AuthenticatedContratosIndexRoute
   '/api/anexos': typeof ApiAnexosIndexRoute
 }
 export interface FileRoutesById {
@@ -226,9 +244,11 @@ export interface FileRoutesById {
   '/_authenticated/cadastros/categorias': typeof AuthenticatedCadastrosCategoriasRoute
   '/_authenticated/cadastros/contas-bancarias': typeof AuthenticatedCadastrosContasBancariasRoute
   '/_authenticated/cadastros/parceiros': typeof AuthenticatedCadastrosParceirosRoute
+  '/_authenticated/contratos/$id': typeof AuthenticatedContratosIdRoute
   '/_authenticated/titulos/pagar': typeof AuthenticatedTitulosPagarRoute
   '/api/anexos/$id': typeof ApiAnexosIdRoute
   '/api/rotinas/$rotina': typeof ApiRotinasRotinaRoute
+  '/_authenticated/contratos/': typeof AuthenticatedContratosIndexRoute
   '/api/anexos/': typeof ApiAnexosIndexRoute
 }
 export interface FileRouteTypes {
@@ -252,9 +272,11 @@ export interface FileRouteTypes {
     | '/cadastros/categorias'
     | '/cadastros/contas-bancarias'
     | '/cadastros/parceiros'
+    | '/contratos/$id'
     | '/titulos/pagar'
     | '/api/anexos/$id'
     | '/api/rotinas/$rotina'
+    | '/contratos/'
     | '/api/anexos/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -276,9 +298,11 @@ export interface FileRouteTypes {
     | '/cadastros/categorias'
     | '/cadastros/contas-bancarias'
     | '/cadastros/parceiros'
+    | '/contratos/$id'
     | '/titulos/pagar'
     | '/api/anexos/$id'
     | '/api/rotinas/$rotina'
+    | '/contratos'
     | '/api/anexos'
   id:
     | '__root__'
@@ -301,9 +325,11 @@ export interface FileRouteTypes {
     | '/_authenticated/cadastros/categorias'
     | '/_authenticated/cadastros/contas-bancarias'
     | '/_authenticated/cadastros/parceiros'
+    | '/_authenticated/contratos/$id'
     | '/_authenticated/titulos/pagar'
     | '/api/anexos/$id'
     | '/api/rotinas/$rotina'
+    | '/_authenticated/contratos/'
     | '/api/anexos/'
   fileRoutesById: FileRoutesById
 }
@@ -456,6 +482,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCadastrosParceirosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/contratos/': {
+      id: '/_authenticated/contratos/'
+      path: '/contratos'
+      fullPath: '/contratos/'
+      preLoaderRoute: typeof AuthenticatedContratosIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/contratos/$id': {
+      id: '/_authenticated/contratos/$id'
+      path: '/contratos/$id'
+      fullPath: '/contratos/$id'
+      preLoaderRoute: typeof AuthenticatedContratosIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/titulos/pagar': {
       id: '/_authenticated/titulos/pagar'
       path: '/titulos/pagar'
@@ -499,7 +539,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCadastrosCategoriasRoute: typeof AuthenticatedCadastrosCategoriasRoute
   AuthenticatedCadastrosContasBancariasRoute: typeof AuthenticatedCadastrosContasBancariasRoute
   AuthenticatedCadastrosParceirosRoute: typeof AuthenticatedCadastrosParceirosRoute
+  AuthenticatedContratosIdRoute: typeof AuthenticatedContratosIdRoute
   AuthenticatedTitulosPagarRoute: typeof AuthenticatedTitulosPagarRoute
+  AuthenticatedContratosIndexRoute: typeof AuthenticatedContratosIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -515,7 +557,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCadastrosContasBancariasRoute:
     AuthenticatedCadastrosContasBancariasRoute,
   AuthenticatedCadastrosParceirosRoute: AuthenticatedCadastrosParceirosRoute,
+  AuthenticatedContratosIdRoute: AuthenticatedContratosIdRoute,
   AuthenticatedTitulosPagarRoute: AuthenticatedTitulosPagarRoute,
+  AuthenticatedContratosIndexRoute: AuthenticatedContratosIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
