@@ -1,10 +1,10 @@
 /**
- * Contratos com clientes: planejado x realizado (migração 0016).
+ * Contratos com clientes (migrações 0016 e 0017).
  * Ler: perfis financeiros. Cadastrar/alterar: financeiro (também no RLS).
  *
- * - Parcelas a receber = títulos de natureza "receber" ligados ao contrato. O PLANO do
- *   contrato fica guardado (valor/vencimento planejados) e a parcela pode ser editada
- *   quando o recebimento real é diferente do previsto.
+ * - Itens = subprodutos do contrato, cada um com valor e prazo. A situação do item é derivada da
+ *   cobrança: sem cobrança = não faturado · cobrança aberta = faturado · cobrança paga = pago.
+ * - Medição = uma conta a receber (título "receber") do contrato que reúne os itens escolhidos.
  * - Custos: rubricas previstas (prestadores, custos diretos, overhead…) + contas a pagar
  *   ligadas ao contrato. "Rateio" (overhead) é custo interno: conta como realizado, sem conta a pagar.
  */
@@ -97,13 +97,33 @@ export const opcoesContrato = createServerFn({ method: "GET" })
 
 /* ------------------------------ detalhe ------------------------------ */
 
+export type SituacaoItem = "nao_faturado" | "faturado" | "pago";
+export const ROTULO_SITUACAO_ITEM: Record<SituacaoItem, string> = {
+  nao_faturado: "Não faturado",
+  faturado: "Faturado",
+  pago: "Pago",
+};
+
+export interface Item {
+  id: string;
+  nome: string;
+  descricao: string | null;
+  valor: string;
+  prazo: string | null;
+  ativo: boolean;
+  situacao: SituacaoItem;
+  /** Medição (conta a receber) em que o item foi faturado. */
+  medicao_id: string | null;
+}
+
+/** Medição: conta a receber do contrato, com os itens que ela reúne. */
 export interface Parcela {
   id: string;
+  numero_documento: string | null;
+  itens: string[];
   descricao: string;
   vencimento: string;
   valor_bruto: string;
-  valor_planejado: string | null;
-  vencimento_planejado: string | null;
   situacao: "prevista" | "vencida" | "paga" | "cancelada";
   situacao_gravada: "prevista" | "paga" | "cancelada";
   dias_atraso: number;
@@ -148,13 +168,18 @@ export interface DetalheContrato {
     situacao: SituacaoContrato;
     observacao: string | null;
   };
+  itens: Item[];
+  /** Medições (contas a receber) do contrato. */
   parcelas: Parcela[];
   rubricas: Rubrica[];
   custos: CustoConta[];
   /** Tudo em centavos. */
   resumo: {
     valor_contrato: number;
-    planejado_parcelas: number;
+    /** Soma dos itens ativos por situação. */
+    nao_faturado: number;
+    faturado: number;
+    pago: number;
     recebido: number;
     a_receber: number;
     custos_previstos: number;
@@ -180,8 +205,9 @@ export const detalheContrato = createServerFn({ method: "GET" })
       const situacao = `CASE WHEN t.situacao = 'prevista' AND t.vencimento < ${HOJE} THEN 'vencida'
                              ELSE t.situacao::text END`;
       const parcelas = await db.query<Parcela>(
-        `SELECT t.id, t.descricao, t.vencimento::text, t.valor_bruto::text,
-                t.valor_planejado::text, t.vencimento_planejado::text,
+        `SELECT t.id, t.numero_documento, t.descricao, t.vencimento::text, t.valor_bruto::text,
+                coalesce((SELECT array_agg(i.nome ORDER BY i.nome) FROM contrato_itens i
+                          WHERE i.titulo_id = t.id), '{}') AS itens,
                 ${situacao} AS situacao, t.situacao::text AS situacao_gravada,
                 CASE WHEN t.situacao = 'prevista' AND t.vencimento < ${HOJE}
                      THEN (${HOJE} - t.vencimento) ELSE 0 END AS dias_atraso,
@@ -190,6 +216,15 @@ export const detalheContrato = createServerFn({ method: "GET" })
          FROM titulos t LEFT JOIN baixas b ON b.titulo_id = t.id
          WHERE t.contrato_id = $1 AND t.natureza = 'receber'
          ORDER BY t.vencimento, t.criado_em`,
+        [data.id],
+      );
+      const itens = await db.query<Item>(
+        `SELECT i.id, i.nome, i.descricao, i.valor::text, i.prazo::text, i.ativo,
+                CASE WHEN i.titulo_id IS NULL OR t.situacao = 'cancelada' THEN 'nao_faturado'
+                     WHEN t.situacao = 'paga' THEN 'pago' ELSE 'faturado' END AS situacao,
+                CASE WHEN t.situacao = 'cancelada' THEN NULL ELSE i.titulo_id END AS medicao_id
+         FROM contrato_itens i LEFT JOIN titulos t ON t.id = i.titulo_id
+         WHERE i.contrato_id = $1 ORDER BY i.ativo DESC, i.prazo NULLS LAST, i.criado_em`,
         [data.id],
       );
       const rubricas = await db.query<Rubrica>(
@@ -212,7 +247,9 @@ export const detalheContrato = createServerFn({ method: "GET" })
       );
 
       const soma = (xs: string[]) => xs.reduce((a, v) => a + deBanco(v), 0);
-      const vivas = parcelas.rows.filter((p) => p.situacao_gravada !== "cancelada");
+      const ativos = itens.rows.filter((i) => i.ativo);
+      const porSituacao = (sit: SituacaoItem) =>
+        soma(ativos.filter((i) => i.situacao === sit).map((i) => i.valor));
       const pagasReceber = parcelas.rows.filter((p) => p.situacao_gravada === "paga");
       const recebido = soma(pagasReceber.map((p) => p.valor_pago ?? "0"));
       const a_receber = soma(
@@ -236,12 +273,15 @@ export const detalheContrato = createServerFn({ method: "GET" })
       const valor_contrato = deBanco(ct.rows[0].valor_total);
       return {
         contrato: ct.rows[0],
+        itens: itens.rows,
         parcelas: parcelas.rows,
         rubricas: rubricas.rows,
         custos: custos.rows,
         resumo: {
           valor_contrato,
-          planejado_parcelas: soma(vivas.map((p) => p.valor_planejado ?? p.valor_bruto)),
+          nao_faturado: porSituacao("nao_faturado"),
+          faturado: porSituacao("faturado"),
+          pago: porSituacao("pago"),
           recebido,
           a_receber,
           custos_previstos,
@@ -297,14 +337,6 @@ const campoContrato = z.object({
     .trim()
     .max(1000)
     .transform((v) => (v === "" ? null : v)),
-  /** Só ao criar: gera o plano de parcelas mensais iguais (0 = sem parcelas). */
-  parcelas: z.number().int().min(0).max(120).default(0),
-  primeiro_vencimento: z
-    .string()
-    .trim()
-    .transform((v) => (v === "" ? null : v))
-    .pipe(dataIso.nullable())
-    .default(null),
 });
 
 export const salvarContrato = createServerFn({ method: "POST" })
@@ -313,8 +345,6 @@ export const salvarContrato = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     if (data.fim && data.fim < data.inicio)
       throw new ErroApp("O fim da vigência não pode ser antes do início.");
-    if (!data.id && data.parcelas > 0 && !data.primeiro_vencimento)
-      throw new ErroApp("Informe o primeiro vencimento para gerar as parcelas.");
     return context.banco(async (db) => {
       if (data.id) {
         const r = await db.query(
@@ -350,16 +380,6 @@ export const salvarContrato = createServerFn({ method: "POST" })
         ],
       );
       const id = rows[0]!.id;
-      if (data.parcelas > 0)
-        await inserirPlano(
-          db,
-          id,
-          data.parceiro_id,
-          data.nome,
-          deBanco(data.valor_total),
-          data.parcelas,
-          data.primeiro_vencimento!,
-        );
       return { id };
     });
   });
@@ -371,18 +391,6 @@ type Cliente = {
   ) => Promise<{ rows: T[]; rowCount: number | null }>;
 };
 
-/** Soma n meses a uma data ISO mantendo o dia (ou o último dia do mês, se não existir). */
-function somarMeses(iso: string, n: number): string {
-  const [a, m, d] = iso.split("-").map(Number) as [number, number, number];
-  const total = a * 12 + (m - 1) + n;
-  const ano = Math.floor(total / 12);
-  const mes = (total % 12) + 1;
-  const ultimo = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
-  const p2 = (x: number) => String(x).padStart(2, "0");
-  return `${ano}-${p2(mes)}-${p2(Math.min(d, ultimo))}`;
-}
-export { somarMeses };
-
 async function categoriaDeReceita(db: Cliente): Promise<string> {
   const { rows } = await db.query<{ id: string }>(
     `SELECT id FROM categorias WHERE ativa AND tipo = 'receita'
@@ -392,126 +400,6 @@ async function categoriaDeReceita(db: Cliente): Promise<string> {
     throw new ErroApp("Não há categoria de receita. Peça ao contador ou à TI para cadastrar.");
   return rows[0].id;
 }
-
-async function inserirPlano(
-  db: Cliente,
-  contratoId: string,
-  parceiroId: string,
-  nome: string,
-  totalCentavos: number,
-  quantidade: number,
-  primeiro: string,
-) {
-  const categoria = await categoriaDeReceita(db);
-  const base = Math.floor(totalCentavos / quantidade);
-  const resto = totalCentavos - base * quantidade;
-  for (let i = 0; i < quantidade; i++) {
-    const valor = paraBanco(i === quantidade - 1 ? base + resto : base);
-    const venc = somarMeses(primeiro, i);
-    await db.query(
-      `INSERT INTO titulos (natureza, parceiro_id, descricao, categoria_id, competencia, vencimento,
-                            valor_bruto, contrato_id, valor_planejado, vencimento_planejado, origem)
-       VALUES ('receber', $1, $2, $3, $4, $5, $6, $7, $6, $5, 'contrato')`,
-      [
-        parceiroId,
-        `Parcela ${i + 1}/${quantidade} · ${nome}`.slice(0, 200),
-        categoria,
-        `${venc.slice(0, 7)}-01`,
-        venc,
-        valor,
-        contratoId,
-      ],
-    );
-  }
-}
-
-/** Gera o plano de parcelas de um contrato que ainda não tem nenhuma. */
-export const gerarParcelas = createServerFn({ method: "POST" })
-  .middleware([comPerfil("titulos.editar")])
-  .validator((d: unknown) =>
-    z
-      .object({
-        contrato_id: uuid,
-        parcelas: z.number().int().min(1).max(120),
-        primeiro_vencimento: dataIso,
-      })
-      .parse(d),
-  )
-  .handler(async ({ data, context }) =>
-    context.banco(async (db) => {
-      const ct = await db.query<{ parceiro_id: string; nome: string; valor_total: string }>(
-        "SELECT parceiro_id, nome, valor_total::text FROM contratos WHERE id = $1",
-        [data.contrato_id],
-      );
-      if (!ct.rows[0]) throw naoEncontrado();
-      const ja = await db.query<{ n: string }>(
-        "SELECT count(*) AS n FROM titulos WHERE contrato_id = $1 AND natureza = 'receber'",
-        [data.contrato_id],
-      );
-      if (Number(ja.rows[0]!.n) > 0)
-        throw new ErroApp("Este contrato já tem parcelas. Edite ou adicione uma por uma.");
-      await inserirPlano(
-        db,
-        data.contrato_id,
-        ct.rows[0].parceiro_id,
-        ct.rows[0].nome,
-        deBanco(ct.rows[0].valor_total),
-        data.parcelas,
-        data.primeiro_vencimento,
-      );
-      return { ok: true as const };
-    }),
-  );
-
-/** Parcela a receber: nova (avulsa) ou ajuste de uma existente. O plano original não muda. */
-export const salvarParcela = createServerFn({ method: "POST" })
-  .middleware([comPerfil("titulos.editar")])
-  .validator((d: unknown) =>
-    z
-      .object({
-        id: uuid.optional(),
-        contrato_id: uuid,
-        descricao: z.string().trim().min(2, "Informe a descrição.").max(200),
-        vencimento: dataIso,
-        valor: dinheiroPositivo("Valor inválido. Use o formato 1.234,56."),
-      })
-      .parse(d),
-  )
-  .handler(async ({ data, context }) =>
-    context.banco(async (db) => {
-      const competencia = `${data.vencimento.slice(0, 7)}-01`;
-      if (!data.id) {
-        const ct = await db.query<{ parceiro_id: string }>(
-          "SELECT parceiro_id FROM contratos WHERE id = $1",
-          [data.contrato_id],
-        );
-        if (!ct.rows[0]) throw naoEncontrado();
-        const categoria = await categoriaDeReceita(db);
-        const { rows } = await db.query<{ id: string }>(
-          `INSERT INTO titulos (natureza, parceiro_id, descricao, categoria_id, competencia, vencimento,
-                                valor_bruto, contrato_id, origem)
-           VALUES ('receber', $1, $2, $3, $4, $5, $6, $7, 'contrato') RETURNING id`,
-          [
-            ct.rows[0].parceiro_id,
-            data.descricao,
-            categoria,
-            competencia,
-            data.vencimento,
-            data.valor,
-            data.contrato_id,
-          ],
-        );
-        return { id: rows[0]!.id };
-      }
-      const r = await db.query(
-        `UPDATE titulos SET descricao = $1, competencia = $2, vencimento = $3, valor_bruto = $4
-         WHERE id = $5 AND natureza = 'receber' AND contrato_id = $6`,
-        [data.descricao, competencia, data.vencimento, data.valor, data.id, data.contrato_id],
-      );
-      if (!r.rowCount) throw naoEncontrado();
-      return { id: data.id };
-    }),
-  );
 
 export const cancelarParcela = createServerFn({ method: "POST" })
   .middleware([comPerfil("titulos.editar")])
@@ -576,6 +464,170 @@ export const salvarRubrica = createServerFn({ method: "POST" })
         `UPDATE contrato_custos SET tipo=$1, descricao=$2, valor_previsto=$3, rateio=$4, ativo=$5
          WHERE id = $6 AND contrato_id = $7`,
         [...v, data.id, data.contrato_id],
+      );
+      if (!r.rowCount) throw naoEncontrado();
+      return { id: data.id };
+    }),
+  );
+
+/* ------------------------- itens e faturamento ------------------------- */
+
+/** O valor do contrato acompanha a soma dos itens ativos (quando há itens). */
+async function sincronizarValor(db: Cliente, contratoId: string) {
+  await db.query(
+    `UPDATE contratos SET valor_total = s.total
+     FROM (SELECT sum(valor) AS total FROM contrato_itens WHERE contrato_id = $1 AND ativo) s
+     WHERE id = $1 AND s.total > 0`,
+    [contratoId],
+  );
+}
+
+/** Subproduto do contrato. Depois de faturado, o valor não muda (cancele a medição antes). */
+export const salvarItem = createServerFn({ method: "POST" })
+  .middleware([comPerfil("titulos.editar")])
+  .validator((d: unknown) =>
+    z
+      .object({
+        id: uuid.optional(),
+        contrato_id: uuid,
+        nome: z.string().trim().min(2, "Informe o nome do item.").max(160),
+        descricao: z
+          .string()
+          .trim()
+          .max(500)
+          .transform((v) => (v === "" ? null : v)),
+        valor: dinheiroPositivo("Valor do item inválido. Use o formato 1.234,56."),
+        prazo: z
+          .string()
+          .trim()
+          .transform((v) => (v === "" ? null : v))
+          .pipe(dataIso.nullable()),
+        ativo: z.boolean().default(true),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) =>
+    context.banco(async (db) => {
+      if (!data.id) {
+        const { rows } = await db.query<{ id: string }>(
+          `INSERT INTO contrato_itens (contrato_id, nome, descricao, valor, prazo)
+           VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+          [data.contrato_id, data.nome, data.descricao, data.valor, data.prazo],
+        );
+        await sincronizarValor(db, data.contrato_id);
+        return { id: rows[0]!.id };
+      }
+      const atual = await db.query<{ valor: string; faturado: boolean }>(
+        `SELECT i.valor::text, (i.titulo_id IS NOT NULL AND t.situacao <> 'cancelada') AS faturado
+         FROM contrato_itens i LEFT JOIN titulos t ON t.id = i.titulo_id
+         WHERE i.id = $1 AND i.contrato_id = $2`,
+        [data.id, data.contrato_id],
+      );
+      const a = atual.rows[0];
+      if (!a) throw naoEncontrado();
+      if (a.faturado && (deBanco(a.valor) !== deBanco(data.valor) || !data.ativo))
+        throw new ErroApp(
+          "Este item já foi faturado: não dá para mudar o valor nem desativar. Cancele a medição primeiro.",
+        );
+      await db.query(
+        `UPDATE contrato_itens SET nome=$1, descricao=$2, valor=$3, prazo=$4, ativo=$5
+         WHERE id = $6 AND contrato_id = $7`,
+        [data.nome, data.descricao, data.valor, data.prazo, data.ativo, data.id, data.contrato_id],
+      );
+      await sincronizarValor(db, data.contrato_id);
+      return { id: data.id };
+    }),
+  );
+
+/** Fatura os itens escolhidos: cria UMA conta a receber (medição) com a soma e liga os itens a ela. */
+export const faturarItens = createServerFn({ method: "POST" })
+  .middleware([comPerfil("titulos.editar")])
+  .validator((d: unknown) =>
+    z
+      .object({
+        contrato_id: uuid,
+        item_ids: z.array(uuid).min(1, "Escolha ao menos um item.").max(200),
+        numero_documento: z
+          .string()
+          .trim()
+          .max(60)
+          .transform((v) => (v === "" ? null : v)),
+        vencimento: dataIso,
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) =>
+    context.banco(async (db) => {
+      const ct = await db.query<{ parceiro_id: string; nome: string }>(
+        "SELECT parceiro_id, nome FROM contratos WHERE id = $1",
+        [data.contrato_id],
+      );
+      if (!ct.rows[0]) throw naoEncontrado();
+      const itens = await db.query<{ id: string; nome: string; valor: string; livre: boolean }>(
+        `SELECT i.id, i.nome, i.valor::text,
+                (i.titulo_id IS NULL OR t.situacao = 'cancelada') AS livre
+         FROM contrato_itens i LEFT JOIN titulos t ON t.id = i.titulo_id
+         WHERE i.contrato_id = $1 AND i.ativo AND i.id = ANY($2::uuid[])`,
+        [data.contrato_id, data.item_ids],
+      );
+      if (itens.rows.length !== new Set(data.item_ids).size)
+        throw new ErroApp("Algum item escolhido não existe mais neste contrato.");
+      const ja = itens.rows.find((i) => !i.livre);
+      if (ja) throw new ErroApp(`O item “${ja.nome}” já foi faturado em outra medição.`);
+
+      const total = itens.rows.reduce((a, i) => a + deBanco(i.valor), 0);
+      const categoria = await categoriaDeReceita(db);
+      const nomes = itens.rows.map((i) => i.nome).join(", ");
+      const descricao =
+        `Medição${data.numero_documento ? ` NF ${data.numero_documento}` : ""} · ${nomes}`.slice(
+          0,
+          200,
+        );
+      const { rows } = await db.query<{ id: string }>(
+        `INSERT INTO titulos (natureza, parceiro_id, descricao, categoria_id, competencia, vencimento,
+                              valor_bruto, contrato_id, numero_documento, origem)
+         VALUES ('receber', $1, $2, $3, $4, $5, $6, $7, $8, 'contrato') RETURNING id`,
+        [
+          ct.rows[0].parceiro_id,
+          descricao,
+          categoria,
+          `${data.vencimento.slice(0, 7)}-01`,
+          data.vencimento,
+          paraBanco(total),
+          data.contrato_id,
+          data.numero_documento,
+        ],
+      );
+      await db.query("UPDATE contrato_itens SET titulo_id = $1 WHERE id = ANY($2::uuid[])", [
+        rows[0]!.id,
+        data.item_ids,
+      ]);
+      return { id: rows[0]!.id };
+    }),
+  );
+
+/** Muda só nota fiscal e vencimento da medição (o valor é a soma dos itens). */
+export const editarMedicao = createServerFn({ method: "POST" })
+  .middleware([comPerfil("titulos.editar")])
+  .validator((d: unknown) =>
+    z
+      .object({
+        id: uuid,
+        numero_documento: z
+          .string()
+          .trim()
+          .max(60)
+          .transform((v) => (v === "" ? null : v)),
+        vencimento: dataIso,
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) =>
+    context.banco(async (db) => {
+      const r = await db.query(
+        `UPDATE titulos SET numero_documento = $2, vencimento = $3, competencia = $4
+         WHERE id = $1 AND natureza = 'receber' AND contrato_id IS NOT NULL`,
+        [data.id, data.numero_documento, data.vencimento, `${data.vencimento.slice(0, 7)}-01`],
       );
       if (!r.rowCount) throw naoEncontrado();
       return { id: data.id };

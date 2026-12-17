@@ -8,7 +8,7 @@ import {
   HandCoins,
   Pencil,
   Plus,
-  TrendingDown,
+  Receipt,
   TrendingUp,
   Wallet,
 } from "lucide-react";
@@ -30,19 +30,24 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { listarAnexos } from "@/lib/anexos.functions";
 import {
   cancelarParcela,
   detalheContrato,
-  gerarParcelas,
+  editarMedicao,
+  faturarItens,
   ROTULO_SITUACAO_CONTRATO,
+  ROTULO_SITUACAO_ITEM,
   ROTULO_TIPO_CUSTO,
-  salvarParcela,
+  salvarItem,
   salvarRubrica,
   TIPOS_CUSTO,
   type DetalheContrato,
+  type Item,
   type Parcela,
   type Rubrica,
+  type SituacaoItem,
 } from "@/lib/contratos.functions";
 import { deBanco, formatar } from "@/lib/dominio/dinheiro";
 import { formatarData } from "@/lib/dominio/formatos";
@@ -99,8 +104,6 @@ function PaginaContrato() {
     fim: c.fim ?? "",
     situacao: c.situacao,
     observacao: c.observacao ?? "",
-    parcelas: 0,
-    primeiro_vencimento: "",
   };
 
   return (
@@ -129,36 +132,123 @@ function PaginaContrato() {
           label="Valor do contrato"
           value={formatar(r.valor_contrato)}
           icon={FileSignature}
-          caption={`Parcelas planejadas: ${formatar(r.planejado_parcelas)}`}
+          caption={`${d.itens.filter((i) => i.ativo).length} itens`}
+        />
+        <KpiCard
+          label="Faturado"
+          value={formatar(r.faturado + r.pago)}
+          icon={Receipt}
+          accent="info"
+          caption={`A faturar: ${formatar(r.nao_faturado)}`}
         />
         <KpiCard
           label="Recebido"
           value={formatar(r.recebido)}
           icon={HandCoins}
           accent="success"
-          caption={`Ainda a receber: ${formatar(r.a_receber)}`}
-        />
-        <KpiCard
-          label="Custos realizados"
-          value={formatar(r.custos_pagos)}
-          icon={TrendingDown}
-          accent="warning"
-          caption={`Previstos: ${formatar(r.custos_previstos)} · a pagar: ${formatar(r.custos_a_pagar)}`}
+          caption={`Aguardando pagamento: ${formatar(r.a_receber)}`}
         />
         <KpiCard
           label="Resultado até agora"
           value={formatar(r.margem_atual)}
           icon={r.margem_atual >= 0 ? TrendingUp : Wallet}
           accent={r.margem_atual >= 0 ? "success" : "warning"}
-          caption={`Resultado previsto: ${formatar(r.margem_prevista)}`}
+          caption={`Custos realizados: ${formatar(r.custos_pagos)}`}
         />
       </div>
 
-      <GraficoMensal d={d} />
-      <Parcelas d={d} editavel={editavel} />
-      <Custos d={d} editavel={editavel} />
-      <Anexo id={c.id} editavel={editavel} nome={c.nome} cliente={c.cliente} inicio={c.inicio} />
+      <Tabs defaultValue="resumo" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="resumo">Resumo</TabsTrigger>
+          <TabsTrigger value="itens">Itens e faturamento</TabsTrigger>
+          <TabsTrigger value="custos">Custos</TabsTrigger>
+          <TabsTrigger value="documentos">Documentos</TabsTrigger>
+        </TabsList>
+        <TabsContent value="resumo" className="space-y-6">
+          <Resumo d={d} />
+          <GraficoMensal d={d} />
+        </TabsContent>
+        <TabsContent value="itens">
+          <ItensEFaturamento d={d} editavel={editavel} />
+        </TabsContent>
+        <TabsContent value="custos">
+          <Custos d={d} editavel={editavel} />
+        </TabsContent>
+        <TabsContent value="documentos">
+          <Anexo
+            id={c.id}
+            editavel={editavel}
+            nome={c.nome}
+            cliente={c.cliente}
+            inicio={c.inicio}
+          />
+        </TabsContent>
+      </Tabs>
       {editando && <DialogoContrato inicial={inicial} fechar={() => setEditando(false)} />}
+    </div>
+  );
+}
+
+/* ------------------------------- resumo -------------------------------- */
+
+function Resumo({ d }: { d: DetalheContrato }) {
+  const r = d.resumo;
+  const total = Math.max(1, r.nao_faturado + r.faturado + r.pago);
+  const linhas: { rotulo: string; valor: number; cor: string }[] = [
+    { rotulo: "Não faturado", valor: r.nao_faturado, cor: "bg-muted-foreground/40" },
+    { rotulo: "Faturado (aguardando pagamento)", valor: r.faturado, cor: "bg-chart-2" },
+    { rotulo: "Pago", valor: r.pago, cor: "bg-success" },
+  ];
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <section className="rounded-xl border border-border bg-card p-5 shadow-soft space-y-3">
+        <h2 className="font-display font-semibold">Andamento dos itens</h2>
+        {d.itens.filter((i) => i.ativo).length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Cadastre os itens do contrato na aba “Itens e faturamento”.
+          </p>
+        ) : (
+          <>
+            <div className="flex h-3 overflow-hidden rounded-full bg-muted">
+              {linhas.map((l) => (
+                <div
+                  key={l.rotulo}
+                  className={l.cor}
+                  style={{ width: `${(l.valor / total) * 100}%` }}
+                />
+              ))}
+            </div>
+            <ul className="space-y-1 text-sm">
+              {linhas.map((l) => (
+                <li key={l.rotulo} className="flex items-center gap-2">
+                  <i className={`size-2.5 rounded-sm ${l.cor}`} />
+                  <span className="flex-1">{l.rotulo}</span>
+                  <span className="num">{formatar(l.valor)}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+      <section className="rounded-xl border border-border bg-card p-5 shadow-soft space-y-2">
+        <h2 className="font-display font-semibold">Entra x sai</h2>
+        <dl className="text-sm space-y-1">
+          {[
+            ["Valor do contrato", r.valor_contrato],
+            ["Custos previstos", r.custos_previstos],
+            ["Resultado previsto", r.margem_prevista],
+            ["Recebido até agora", r.recebido],
+            ["Custos realizados", r.custos_pagos],
+            ["Custos ainda a pagar", r.custos_a_pagar],
+            ["Resultado até agora", r.margem_atual],
+          ].map(([rotulo, valor]) => (
+            <div key={rotulo as string} className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">{rotulo as string}</dt>
+              <dd className="num font-medium">{formatar(valor as number)}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
     </div>
   );
 }
@@ -227,139 +317,253 @@ function GraficoMensal({ d }: { d: DetalheContrato }) {
   );
 }
 
-/* ----------------------------- parcelas a receber ----------------------------- */
+/* ------------------------- itens e faturamento (medição) ------------------------- */
 
-function Parcelas({ d, editavel }: { d: DetalheContrato; editavel: boolean }) {
+const COR_SITUACAO_ITEM: Record<SituacaoItem, "secondary" | "default" | "outline"> = {
+  nao_faturado: "outline",
+  faturado: "secondary",
+  pago: "default",
+};
+
+function ItensEFaturamento({ d, editavel }: { d: DetalheContrato; editavel: boolean }) {
   const { pode } = useUsuario();
-  const [edit, setEdit] = useState<Partial<Parcela> | null>(null);
+  const [edit, setEdit] = useState<Partial<Item> | null>(null);
+  const [escolhidos, setEscolhidos] = useState<Set<string>>(new Set());
+  const [faturar, setFaturar] = useState(false);
   const [receber, setReceber] = useState<Parcela | null>(null);
-  const [gerar, setGerar] = useState(false);
+  const [editarMed, setEditarMed] = useState<Parcela | null>(null);
   const [cancelar, setCancelar] = useState<Parcela | null>(null);
+  const [motivo, setMotivo] = useState("");
   const cancelarFn = useServerFn(cancelarParcela);
   const qc = useQueryClient();
+  const recarregar = async () => {
+    await qc.invalidateQueries({ queryKey: ["contrato", d.contrato.id] });
+    await qc.invalidateQueries({ queryKey: ["contratos"] });
+  };
   const cancela = useMutation({
     mutationFn: (v: { id: string; motivo: string }) => cancelarFn({ data: v }),
     onSuccess: async () => {
-      toast.success("Parcela cancelada.");
+      toast.success("Medição cancelada: os itens voltaram para “Não faturado”.");
       setCancelar(null);
-      await qc.invalidateQueries({ queryKey: ["contrato", d.contrato.id] });
+      setMotivo("");
+      await recarregar();
     },
     onError: (e) => toast.error(e.message),
   });
-  const [motivo, setMotivo] = useState("");
+
+  const ativos = d.itens.filter((i) => i.ativo);
+  const livres = ativos.filter((i) => i.situacao === "nao_faturado");
+  const selecionados = livres.filter((i) => escolhidos.has(i.id));
+  const totalSel = selecionados.reduce((a, i) => a + deBanco(i.valor), 0);
+  const alternar = (id: string) => {
+    const n = new Set(escolhidos);
+    if (n.has(id)) n.delete(id);
+    else n.add(id);
+    setEscolhidos(n);
+  };
 
   return (
-    <section className="rounded-xl border border-border bg-card p-5 shadow-soft space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="font-display font-semibold">Parcelas a receber</h2>
-          <p className="text-xs text-muted-foreground">
-            O "planejado" é o que o contrato previa. Se o recebimento real mudar, edite a parcela: o
-            planejado fica guardado para comparação.
-          </p>
-        </div>
-        {editavel && (
-          <div className="flex gap-2">
-            {d.parcelas.length === 0 && (
-              <Button variant="outline" onClick={() => setGerar(true)}>
-                Gerar plano de parcelas
-              </Button>
-            )}
-            <Button onClick={() => setEdit({})}>
-              <Plus className="size-4 mr-1" /> Parcela
-            </Button>
+    <div className="space-y-6">
+      <section className="rounded-xl border border-border bg-card p-5 shadow-soft space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display font-semibold">Itens do contrato</h2>
+            <p className="text-xs text-muted-foreground">
+              Cada entrega com seu valor. Para cobrar, marque os itens da medição e clique em
+              “Faturar”: o sistema cria a conta a receber com a soma.
+            </p>
           </div>
-        )}
-      </div>
-      {d.parcelas.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nenhuma parcela cadastrada.</p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-xs uppercase tracking-wider text-muted-foreground">
-              <tr className="border-b border-border">
-                <th className="text-left p-2">Parcela</th>
-                <th className="text-left p-2">Vencimento</th>
-                <th className="text-right p-2">Valor</th>
-                <th className="text-right p-2">Planejado</th>
-                <th className="text-left p-2">Situação</th>
-                <th className="p-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {d.parcelas.map((p) => {
-                const mudou =
-                  p.valor_planejado !== null &&
-                  (deBanco(p.valor_planejado) !== deBanco(p.valor_bruto) ||
-                    p.vencimento_planejado !== p.vencimento);
-                const aberta = p.situacao === "prevista" || p.situacao === "vencida";
-                return (
-                  <tr key={p.id} className="border-b border-border last:border-0">
-                    <td className="p-2">{p.descricao}</td>
-                    <td className="p-2 whitespace-nowrap">
-                      {formatarData(p.vencimento)}
-                      {p.situacao === "vencida" && (
-                        <div className="text-xs text-destructive">
-                          {p.dias_atraso} dias de atraso
-                        </div>
-                      )}
-                    </td>
-                    <td className="p-2 text-right num">
-                      {formatar(deBanco(p.valor_pago ?? p.valor_bruto))}
-                    </td>
-                    <td className="p-2 text-right num text-muted-foreground">
-                      {p.valor_planejado === null ? (
-                        "—"
-                      ) : (
-                        <>
-                          {formatar(deBanco(p.valor_planejado))}
-                          {mudou && <div className="text-xs text-warning-foreground">alterada</div>}
-                        </>
+          {editavel && (
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => setEdit({})}>
+                <Plus className="size-4 mr-1" /> Item
+              </Button>
+              <Button disabled={selecionados.length === 0} onClick={() => setFaturar(true)}>
+                <Receipt className="size-4 mr-1" /> Faturar
+                {selecionados.length > 0 && ` ${selecionados.length} · ${formatar(totalSel)}`}
+              </Button>
+            </div>
+          )}
+        </div>
+        {d.itens.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Nenhum item ainda. Cadastre as entregas do contrato (ex.: “Diagnóstico”, “Plano de
+            ação”) com o valor de cada uma.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-xs uppercase tracking-wider text-muted-foreground">
+                <tr className="border-b border-border">
+                  <th className="p-2 w-8" />
+                  <th className="text-left p-2">Item</th>
+                  <th className="text-left p-2">Prazo</th>
+                  <th className="text-right p-2">Valor</th>
+                  <th className="text-left p-2">Situação</th>
+                  <th className="p-2" />
+                </tr>
+              </thead>
+              <tbody>
+                {d.itens.map((i) => (
+                  <tr
+                    key={i.id}
+                    className={`border-b border-border last:border-0 ${i.ativo ? "" : "opacity-50"}`}
+                  >
+                    <td className="p-2">
+                      {editavel && i.ativo && i.situacao === "nao_faturado" && (
+                        <input
+                          type="checkbox"
+                          aria-label={`Incluir ${i.nome} na medição`}
+                          checked={escolhidos.has(i.id)}
+                          onChange={() => alternar(i.id)}
+                        />
                       )}
                     </td>
                     <td className="p-2">
-                      <Badge variant={p.situacao === "vencida" ? "destructive" : "secondary"}>
-                        {ROTULO_SITUACAO[p.situacao]}
+                      {i.nome}
+                      {!i.ativo && (
+                        <span className="text-xs text-muted-foreground"> · inativo</span>
+                      )}
+                      {i.descricao && (
+                        <div className="text-xs text-muted-foreground">{i.descricao}</div>
+                      )}
+                    </td>
+                    <td className="p-2 whitespace-nowrap">
+                      {i.prazo ? formatarData(i.prazo) : "—"}
+                    </td>
+                    <td className="p-2 text-right num">{formatar(deBanco(i.valor))}</td>
+                    <td className="p-2">
+                      <Badge variant={COR_SITUACAO_ITEM[i.situacao]}>
+                        {ROTULO_SITUACAO_ITEM[i.situacao]}
                       </Badge>
                     </td>
-                    <td className="p-2 text-right whitespace-nowrap">
-                      {aberta && pode("baixas.editar") && (
-                        <Button size="sm" variant="outline" onClick={() => setReceber(p)}>
-                          <HandCoins className="size-4 mr-1" /> Receber
+                    <td className="p-2 text-right">
+                      {editavel && (
+                        <Button size="sm" variant="ghost" onClick={() => setEdit(i)}>
+                          <Pencil className="size-4" />
                         </Button>
-                      )}
-                      {aberta && editavel && (
-                        <>
-                          <Button size="sm" variant="ghost" onClick={() => setEdit(p)}>
-                            <Pencil className="size-4" />
-                          </Button>
-                          <Button size="sm" variant="ghost" onClick={() => setCancelar(p)}>
-                            Cancelar
-                          </Button>
-                        </>
                       )}
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-xl border border-border bg-card p-5 shadow-soft space-y-3">
+        <div>
+          <h2 className="font-display font-semibold">Medições (contas a receber)</h2>
+          <p className="text-xs text-muted-foreground">
+            Cada medição reúne os itens faturados juntos. Ao registrar o recebimento, os itens ficam
+            “Pagos”.
+          </p>
         </div>
-      )}
+        {d.parcelas.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nenhuma medição faturada ainda.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-xs uppercase tracking-wider text-muted-foreground">
+                <tr className="border-b border-border">
+                  <th className="text-left p-2">Medição</th>
+                  <th className="text-left p-2">Vencimento</th>
+                  <th className="text-right p-2">Valor</th>
+                  <th className="text-left p-2">Situação</th>
+                  <th className="p-2" />
+                </tr>
+              </thead>
+              <tbody>
+                {d.parcelas.map((p) => {
+                  const aberta = p.situacao === "prevista" || p.situacao === "vencida";
+                  return (
+                    <tr key={p.id} className="border-b border-border last:border-0">
+                      <td className="p-2">
+                        {p.numero_documento ? `NF ${p.numero_documento}` : "Sem nota informada"}
+                        <div className="text-xs text-muted-foreground">
+                          {p.itens.length ? p.itens.join(", ") : p.descricao}
+                        </div>
+                      </td>
+                      <td className="p-2 whitespace-nowrap">
+                        {formatarData(p.vencimento)}
+                        {p.situacao === "vencida" && (
+                          <div className="text-xs text-destructive">
+                            {p.dias_atraso} dias de atraso
+                          </div>
+                        )}
+                      </td>
+                      <td className="p-2 text-right num">
+                        {formatar(deBanco(p.valor_pago ?? p.valor_bruto))}
+                      </td>
+                      <td className="p-2">
+                        <Badge variant={p.situacao === "vencida" ? "destructive" : "secondary"}>
+                          {ROTULO_SITUACAO[p.situacao]}
+                        </Badge>
+                      </td>
+                      <td className="p-2 text-right whitespace-nowrap">
+                        {aberta && pode("baixas.editar") && (
+                          <Button size="sm" variant="outline" onClick={() => setReceber(p)}>
+                            <HandCoins className="size-4 mr-1" /> Receber
+                          </Button>
+                        )}
+                        {aberta && editavel && (
+                          <>
+                            <Button size="sm" variant="ghost" onClick={() => setEditarMed(p)}>
+                              <Pencil className="size-4" />
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => setCancelar(p)}>
+                              Cancelar
+                            </Button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       {edit && (
-        <DialogoParcela contratoId={d.contrato.id} inicial={edit} fechar={() => setEdit(null)} />
+        <DialogoItem
+          contratoId={d.contrato.id}
+          inicial={edit}
+          fechar={() => setEdit(null)}
+          aoSalvar={recarregar}
+        />
       )}
-      {gerar && <DialogoGerar contratoId={d.contrato.id} fechar={() => setGerar(false)} />}
+      {faturar && (
+        <DialogoFaturar
+          contratoId={d.contrato.id}
+          itens={selecionados}
+          total={totalSel}
+          fechar={() => setFaturar(false)}
+          aoConcluir={async () => {
+            setEscolhidos(new Set());
+            await recarregar();
+          }}
+        />
+      )}
+      {editarMed && (
+        <DialogoMedicao
+          medicao={editarMed}
+          fechar={() => setEditarMed(null)}
+          aoSalvar={recarregar}
+        />
+      )}
       {receber && (
         <DialogoBaixa
           natureza="receber"
           titulo={{
             id: receber.id,
             parceiro: d.contrato.cliente,
-            descricao: receber.descricao,
+            descricao: receber.itens.join(", ") || receber.descricao,
             vencimento: receber.vencimento,
             valor: deBanco(receber.valor_bruto),
-            numero_documento: d.contrato.numero,
+            numero_documento: receber.numero_documento ?? d.contrato.numero,
           }}
           fechar={() => setReceber(null)}
         />
@@ -368,8 +572,11 @@ function Parcelas({ d, editavel }: { d: DetalheContrato; editavel: boolean }) {
         <Dialog open onOpenChange={(a) => !a && setCancelar(null)}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Cancelar parcela</DialogTitle>
-              <DialogDescription>{cancelar.descricao}</DialogDescription>
+              <DialogTitle>Cancelar medição</DialogTitle>
+              <DialogDescription>
+                {cancelar.itens.join(", ") || cancelar.descricao}. Os itens voltam para “Não
+                faturado”.
+              </DialogDescription>
             </DialogHeader>
             <Field label="Motivo" htmlFor="cp-mot" hint="Mínimo 5 letras.">
               <Input
@@ -387,92 +594,117 @@ function Parcelas({ d, editavel }: { d: DetalheContrato; editavel: boolean }) {
                 disabled={cancela.isPending}
                 onClick={() => cancela.mutate({ id: cancelar.id, motivo })}
               >
-                Cancelar parcela
+                Cancelar medição
               </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
       )}
-    </section>
+    </div>
   );
 }
 
-function DialogoParcela({
+function DialogoItem({
   contratoId,
   inicial,
   fechar,
+  aoSalvar,
 }: {
   contratoId: string;
-  inicial: Partial<Parcela>;
+  inicial: Partial<Item>;
   fechar: () => void;
+  aoSalvar: () => Promise<void>;
 }) {
-  const salvar = useServerFn(salvarParcela);
-  const qc = useQueryClient();
+  const salvar = useServerFn(salvarItem);
   const [f, setF] = useState({
+    nome: inicial.nome ?? "",
     descricao: inicial.descricao ?? "",
-    vencimento: inicial.vencimento ?? "",
-    valor: inicial.valor_bruto ? paraCampo(inicial.valor_bruto) : "",
+    valor: inicial.valor ? paraCampo(inicial.valor) : "",
+    prazo: inicial.prazo ?? "",
+    ativo: inicial.ativo ?? true,
   });
   const m = useMutation({
     mutationFn: () => salvar({ data: { id: inicial.id, contrato_id: contratoId, ...f } }),
     onSuccess: async () => {
-      toast.success("Parcela salva.");
-      await qc.invalidateQueries({ queryKey: ["contrato", contratoId] });
-      await qc.invalidateQueries({ queryKey: ["contratos"] });
+      toast.success("Item salvo.");
+      await aoSalvar();
       fechar();
     },
     onError: (e) => toast.error(e.message),
   });
+  const travado = !!inicial.id && inicial.situacao !== "nao_faturado";
   return (
     <Dialog open onOpenChange={(a) => !a && !m.isPending && fechar()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{inicial.id ? "Editar parcela" : "Nova parcela"}</DialogTitle>
+          <DialogTitle>{inicial.id ? "Editar item" : "Novo item do contrato"}</DialogTitle>
           <DialogDescription>
-            Ajuste valor ou data conforme o combinado real de recebimento.
+            Uma entrega ou produto do contrato, com o valor combinado para ele.
           </DialogDescription>
         </DialogHeader>
         <form
-          id="form-parcela"
+          id="form-item"
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
             m.mutate();
           }}
         >
-          <Field label="Descrição" htmlFor="pc-desc">
+          <Field label="Nome do item" htmlFor="it-nome" hint="Ex.: Diagnóstico de maturidade.">
             <Input
-              id="pc-desc"
+              id="it-nome"
               required
-              maxLength={200}
+              maxLength={160}
+              value={f.nome}
+              onChange={(e) => setF({ ...f, nome: e.target.value })}
+            />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field
+              label="Valor (R$)"
+              htmlFor="it-valor"
+              hint={travado ? "Já faturado: cancele a medição para mudar." : undefined}
+            >
+              <InputDinheiro
+                id="it-valor"
+                valor={f.valor}
+                aoMudar={(v) => setF({ ...f, valor: v })}
+                disabled={travado}
+              />
+            </Field>
+            <Field label="Prazo de entrega" htmlFor="it-prazo" hint="Opcional.">
+              <Input
+                id="it-prazo"
+                type="date"
+                value={f.prazo}
+                onChange={(e) => setF({ ...f, prazo: e.target.value })}
+              />
+            </Field>
+          </div>
+          <Field label="Descrição" htmlFor="it-desc" hint="Opcional.">
+            <Input
+              id="it-desc"
+              maxLength={500}
               value={f.descricao}
               onChange={(e) => setF({ ...f, descricao: e.target.value })}
             />
           </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Vencimento" htmlFor="pc-venc">
-              <Input
-                id="pc-venc"
-                type="date"
-                required
-                value={f.vencimento}
-                onChange={(e) => setF({ ...f, vencimento: e.target.value })}
+          {inicial.id && !travado && (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={f.ativo}
+                onChange={(e) => setF({ ...f, ativo: e.target.checked })}
               />
-            </Field>
-            <Field label="Valor (R$)" htmlFor="pc-valor">
-              <InputDinheiro
-                id="pc-valor"
-                valor={f.valor}
-                aoMudar={(v) => setF({ ...f, valor: v })}
-              />
-            </Field>
-          </div>
+              Item ativo
+            </label>
+          )}
         </form>
         <DialogFooter>
           <Button variant="outline" onClick={fechar} disabled={m.isPending}>
             Cancelar
           </Button>
-          <Button type="submit" form="form-parcela" disabled={m.isPending}>
+          <Button type="submit" form="form-item" disabled={m.isPending}>
             Salvar
           </Button>
         </DialogFooter>
@@ -481,18 +713,27 @@ function DialogoParcela({
   );
 }
 
-function DialogoGerar({ contratoId, fechar }: { contratoId: string; fechar: () => void }) {
-  const gerarFn = useServerFn(gerarParcelas);
-  const qc = useQueryClient();
-  const [n, setN] = useState(12);
-  const [primeiro, setPrimeiro] = useState("");
+function DialogoFaturar({
+  contratoId,
+  itens,
+  total,
+  fechar,
+  aoConcluir,
+}: {
+  contratoId: string;
+  itens: Item[];
+  total: number;
+  fechar: () => void;
+  aoConcluir: () => Promise<void>;
+}) {
+  const faturar = useServerFn(faturarItens);
+  const [f, setF] = useState({ numero_documento: "", vencimento: "" });
   const m = useMutation({
     mutationFn: () =>
-      gerarFn({ data: { contrato_id: contratoId, parcelas: n, primeiro_vencimento: primeiro } }),
+      faturar({ data: { contrato_id: contratoId, item_ids: itens.map((i) => i.id), ...f } }),
     onSuccess: async () => {
-      toast.success("Parcelas geradas.");
-      await qc.invalidateQueries({ queryKey: ["contrato", contratoId] });
-      await qc.invalidateQueries({ queryKey: ["contratos"] });
+      toast.success("Medição faturada. A conta a receber foi criada.");
+      await aoConcluir();
       fechar();
     },
     onError: (e) => toast.error(e.message),
@@ -501,36 +742,46 @@ function DialogoGerar({ contratoId, fechar }: { contratoId: string; fechar: () =
     <Dialog open onOpenChange={(a) => !a && !m.isPending && fechar()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Gerar plano de parcelas</DialogTitle>
+          <DialogTitle>Faturar medição</DialogTitle>
           <DialogDescription>
-            Divide o valor do contrato em parcelas mensais iguais. Depois você edita cada uma.
+            Será criada uma conta a receber com a soma destes itens.
           </DialogDescription>
         </DialogHeader>
+        <ul className="text-sm space-y-1 rounded-md bg-muted/50 p-3">
+          {itens.map((i) => (
+            <li key={i.id} className="flex justify-between gap-3">
+              <span>{i.nome}</span>
+              <span className="num">{formatar(deBanco(i.valor))}</span>
+            </li>
+          ))}
+          <li className="flex justify-between gap-3 border-t border-border pt-1 font-semibold">
+            <span>Total da medição</span>
+            <span className="num">{formatar(total)}</span>
+          </li>
+        </ul>
         <form
-          id="form-gerar"
+          id="form-faturar"
           className="grid grid-cols-2 gap-3"
           onSubmit={(e) => {
             e.preventDefault();
             m.mutate();
           }}
         >
-          <Field label="Quantidade" htmlFor="gp-n">
+          <Field label="Nº da nota fiscal" htmlFor="fa-nf" hint="Opcional; pode informar depois.">
             <Input
-              id="gp-n"
-              type="number"
-              min={1}
-              max={120}
-              value={n}
-              onChange={(e) => setN(Number(e.target.value) || 1)}
+              id="fa-nf"
+              maxLength={60}
+              value={f.numero_documento}
+              onChange={(e) => setF({ ...f, numero_documento: e.target.value })}
             />
           </Field>
-          <Field label="Primeiro vencimento" htmlFor="gp-v">
+          <Field label="Vencimento" htmlFor="fa-venc">
             <Input
-              id="gp-v"
+              id="fa-venc"
               type="date"
               required
-              value={primeiro}
-              onChange={(e) => setPrimeiro(e.target.value)}
+              value={f.vencimento}
+              onChange={(e) => setF({ ...f, vencimento: e.target.value })}
             />
           </Field>
         </form>
@@ -538,8 +789,79 @@ function DialogoGerar({ contratoId, fechar }: { contratoId: string; fechar: () =
           <Button variant="outline" onClick={fechar} disabled={m.isPending}>
             Cancelar
           </Button>
-          <Button type="submit" form="form-gerar" disabled={m.isPending}>
-            Gerar
+          <Button type="submit" form="form-faturar" disabled={m.isPending}>
+            Faturar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DialogoMedicao({
+  medicao,
+  fechar,
+  aoSalvar,
+}: {
+  medicao: Parcela;
+  fechar: () => void;
+  aoSalvar: () => Promise<void>;
+}) {
+  const editar = useServerFn(editarMedicao);
+  const [f, setF] = useState({
+    numero_documento: medicao.numero_documento ?? "",
+    vencimento: medicao.vencimento,
+  });
+  const m = useMutation({
+    mutationFn: () => editar({ data: { id: medicao.id, ...f } }),
+    onSuccess: async () => {
+      toast.success("Medição atualizada.");
+      await aoSalvar();
+      fechar();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  return (
+    <Dialog open onOpenChange={(a) => !a && !m.isPending && fechar()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Editar medição</DialogTitle>
+          <DialogDescription>
+            Nota fiscal e vencimento. O valor é sempre a soma dos itens.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          id="form-medicao"
+          className="grid grid-cols-2 gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            m.mutate();
+          }}
+        >
+          <Field label="Nº da nota fiscal" htmlFor="me-nf">
+            <Input
+              id="me-nf"
+              maxLength={60}
+              value={f.numero_documento}
+              onChange={(e) => setF({ ...f, numero_documento: e.target.value })}
+            />
+          </Field>
+          <Field label="Vencimento" htmlFor="me-venc">
+            <Input
+              id="me-venc"
+              type="date"
+              required
+              value={f.vencimento}
+              onChange={(e) => setF({ ...f, vencimento: e.target.value })}
+            />
+          </Field>
+        </form>
+        <DialogFooter>
+          <Button variant="outline" onClick={fechar} disabled={m.isPending}>
+            Cancelar
+          </Button>
+          <Button type="submit" form="form-medicao" disabled={m.isPending}>
+            Salvar
           </Button>
         </DialogFooter>
       </DialogContent>

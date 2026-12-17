@@ -132,8 +132,6 @@ export interface FormContrato {
   fim: string;
   situacao: "em_andamento" | "suspenso" | "encerrado";
   observacao: string;
-  parcelas: number;
-  primeiro_vencimento: string;
 }
 
 const CHAVE_RASCUNHO = "contrato-novo";
@@ -148,11 +146,9 @@ export const CONTRATO_VAZIO: FormContrato = {
   fim: "",
   situacao: "em_andamento",
   observacao: "",
-  parcelas: 0,
-  primeiro_vencimento: "",
 };
 
-/** Cadastro/edição do contrato. Ao criar, pode já gerar o plano de parcelas (editável depois). */
+/** Cadastro/edição do contrato. Os itens e o faturamento ficam na página do contrato. */
 export function DialogoContrato({
   inicial = CONTRATO_VAZIO,
   fechar,
@@ -192,11 +188,7 @@ export function DialogoContrato({
   const m = useMutation({
     mutationFn: () =>
       salvar({
-        data: {
-          ...f,
-          id: f.id,
-          primeiro_vencimento: f.parcelas > 0 ? f.primeiro_vencimento : "",
-        },
+        data: { ...f, id: f.id },
       }),
     onSuccess: async (r) => {
       apagarRascunho(CHAVE_RASCUNHO);
@@ -216,7 +208,8 @@ export function DialogoContrato({
           <DialogHeader>
             <DialogTitle>{editando ? "Editar contrato" : "Novo contrato"}</DialogTitle>
             <DialogDescription>
-              O contrato é a base: depois você acompanha parcelas a receber e custos na página dele.
+              O contrato é a base: depois você cadastra os itens, fatura as medições e acompanha os
+              custos na página dele.
             </DialogDescription>
             {recuperado && (
               <p className="text-xs text-muted-foreground">Rascunho anterior recuperado.</p>
@@ -305,34 +298,6 @@ export function DialogoContrato({
                 ))}
               </select>
             </Field>
-            {!editando && (
-              <div className="grid grid-cols-2 gap-3 rounded-md bg-muted/50 p-3">
-                <Field
-                  label="Gerar parcelas mensais"
-                  htmlFor="ct-parc"
-                  hint="0 = não gerar agora. Você poderá editar cada parcela depois."
-                >
-                  <Input
-                    id="ct-parc"
-                    type="number"
-                    min={0}
-                    max={120}
-                    value={f.parcelas}
-                    onChange={(e) => set("parcelas", Number(e.target.value) || 0)}
-                  />
-                </Field>
-                <Field label="Primeiro vencimento" htmlFor="ct-pv">
-                  <Input
-                    id="ct-pv"
-                    type="date"
-                    disabled={f.parcelas === 0}
-                    required={f.parcelas > 0}
-                    value={f.primeiro_vencimento}
-                    onChange={(e) => set("primeiro_vencimento", e.target.value)}
-                  />
-                </Field>
-              </div>
-            )}
             <Field label="Observações" htmlFor="ct-obs" hint="Opcional.">
               <Input
                 id="ct-obs"

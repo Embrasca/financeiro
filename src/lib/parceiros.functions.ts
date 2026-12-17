@@ -9,6 +9,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { validarDocumento } from "@/lib/dominio/documento";
 import { interpretarDocumento } from "@/lib/dominio/parceiro";
 import { comPerfil } from "@/lib/middleware";
 import { ErroApp, naoEncontrado } from "@/lib/server/erros";
@@ -50,6 +51,20 @@ export interface Parceiro {
   pix_tipo: TipoPix | null;
   pix_chave: string | null;
   ativo: boolean;
+  cep: string | null;
+  logradouro: string | null;
+  numero_endereco: string | null;
+  complemento: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  uf: string | null;
+  site: string | null;
+  segmento: string | null;
+  porte: string | null;
+  inscricao_estadual: string | null;
+  inscricao_municipal: string | null;
+  observacoes: string | null;
+  logo_anexo_id: string | null;
   /** Dados bancários mudaram e ainda não foram confirmados por um aprovador. */
   bancario_pendente: boolean;
   /** Quem alterou os dados bancários (para não deixar a mesma pessoa confirmar). */
@@ -67,6 +82,9 @@ export const listarParceiros = createServerFn({ method: "GET" })
                      ELSE 'empresa' END AS classe,
                 p.papel, p.email, p.telefone, p.banco, p.agencia, p.conta,
                 p.pix_tipo, p.pix_chave, p.ativo,
+                p.cep, p.logradouro, p.numero_endereco, p.complemento, p.bairro, p.cidade, p.uf,
+                p.site, p.segmento, p.porte, p.inscricao_estadual, p.inscricao_municipal,
+                p.observacoes, p.logo_anexo_id::text AS logo_anexo_id,
                 EXISTS (SELECT 1 FROM parceiros_historico_bancario h
                         WHERE h.parceiro_id = p.id AND h.confirmado_em IS NULL) AS bancario_pendente,
                 p.dados_bancarios_alterados_por::text AS bancario_alterado_por
@@ -103,6 +121,19 @@ const campos = z.object({
     .or(z.literal("").transform(() => null)),
   pix_chave: vazioParaNulo(140),
   ativo: z.boolean(),
+  cep: vazioParaNulo(12).transform((v) => (v ? v.replace(/\D/g, "") || null : null)),
+  logradouro: vazioParaNulo(200),
+  numero_endereco: vazioParaNulo(20),
+  complemento: vazioParaNulo(100),
+  bairro: vazioParaNulo(100),
+  cidade: vazioParaNulo(100),
+  uf: vazioParaNulo(2).transform((v) => (v ? v.toUpperCase() : null)),
+  site: vazioParaNulo(200),
+  segmento: vazioParaNulo(100),
+  porte: vazioParaNulo(40),
+  inscricao_estadual: vazioParaNulo(30),
+  inscricao_municipal: vazioParaNulo(30),
+  observacoes: vazioParaNulo(2000),
 });
 
 export const salvarParceiro = createServerFn({ method: "POST" })
@@ -128,12 +159,28 @@ export const salvarParceiro = createServerFn({ method: "POST" })
         data.pix_tipo,
         data.pix_chave,
         data.ativo,
+        data.cep,
+        data.logradouro,
+        data.numero_endereco,
+        data.complemento,
+        data.bairro,
+        data.cidade,
+        data.uf,
+        data.site,
+        data.segmento,
+        data.porte,
+        data.inscricao_estadual,
+        data.inscricao_municipal,
+        data.observacoes,
       ];
       if (!data.id) {
         const { rows } = await c.query<{ id: string }>(
           `INSERT INTO parceiros (razao_social, nome_fantasia, cpf_cnpj, tipo_pessoa, mei, papel,
-                                  email, telefone, banco, agencia, conta, pix_tipo, pix_chave, ativo)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
+                                  email, telefone, banco, agencia, conta, pix_tipo, pix_chave, ativo,
+                                  cep, logradouro, numero_endereco, complemento, bairro, cidade, uf,
+                                  site, segmento, porte, inscricao_estadual, inscricao_municipal, observacoes)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27)
+           RETURNING id`,
           valores,
         );
         return { id: rows[0]!.id };
@@ -141,8 +188,11 @@ export const salvarParceiro = createServerFn({ method: "POST" })
       const r = await c.query(
         `UPDATE parceiros SET razao_social=$1, nome_fantasia=$2, cpf_cnpj=$3, tipo_pessoa=$4, mei=$5,
                 papel=$6, email=$7, telefone=$8, banco=$9, agencia=$10, conta=$11,
-                pix_tipo=$12, pix_chave=$13, ativo=$14
-         WHERE id = $15`,
+                pix_tipo=$12, pix_chave=$13, ativo=$14,
+                cep=$15, logradouro=$16, numero_endereco=$17, complemento=$18, bairro=$19, cidade=$20,
+                uf=$21, site=$22, segmento=$23, porte=$24, inscricao_estadual=$25,
+                inscricao_municipal=$26, observacoes=$27
+         WHERE id = $28`,
         [...valores, data.id],
       );
       if (!r.rowCount) throw naoEncontrado();
@@ -165,3 +215,149 @@ export const confirmarDadosBancarios = createServerFn({ method: "POST" })
       return { confirmadas: r.rowCount };
     }),
   );
+
+/* ----------------------- contatos, logo e consulta de CNPJ ----------------------- */
+
+export interface Contato {
+  id: string;
+  nome: string;
+  cargo: string | null;
+  email: string | null;
+  telefone: string | null;
+  financeiro: boolean;
+  ativo: boolean;
+}
+
+export const listarContatos = createServerFn({ method: "GET" })
+  .middleware([comPerfil("financeiro.ler")])
+  .validator((d: unknown) => z.object({ parceiro_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) =>
+    context.banco(async (c) => {
+      const { rows } = await c.query<Contato>(
+        `SELECT id, nome, cargo, email, telefone, financeiro, ativo FROM parceiro_contatos
+         WHERE parceiro_id = $1 ORDER BY ativo DESC, financeiro DESC, lower(nome)`,
+        [data.parceiro_id],
+      );
+      return rows;
+    }),
+  );
+
+export const salvarContato = createServerFn({ method: "POST" })
+  .middleware([comPerfil("parceiros.editar")])
+  .validator((d: unknown) =>
+    z
+      .object({
+        id: z.string().uuid().optional(),
+        parceiro_id: z.string().uuid(),
+        nome: z.string().trim().min(2, "Informe o nome do contato.").max(160),
+        cargo: vazioParaNulo(100),
+        email: vazioParaNulo(200),
+        telefone: vazioParaNulo(30),
+        financeiro: z.boolean(),
+        ativo: z.boolean().default(true),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) =>
+    context.banco(async (c) => {
+      const v = [data.nome, data.cargo, data.email, data.telefone, data.financeiro, data.ativo];
+      if (!data.id) {
+        const { rows } = await c.query<{ id: string }>(
+          `INSERT INTO parceiro_contatos (nome, cargo, email, telefone, financeiro, ativo, parceiro_id)
+           VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+          [...v, data.parceiro_id],
+        );
+        return { id: rows[0]!.id };
+      }
+      const r = await c.query(
+        `UPDATE parceiro_contatos SET nome=$1, cargo=$2, email=$3, telefone=$4, financeiro=$5, ativo=$6
+         WHERE id = $7 AND parceiro_id = $8`,
+        [...v, data.id, data.parceiro_id],
+      );
+      if (!r.rowCount) throw naoEncontrado();
+      return { id: data.id };
+    }),
+  );
+
+/** Define o logo: o arquivo já foi enviado como anexo do próprio cadastro (entidade "parceiro"). */
+export const definirLogo = createServerFn({ method: "POST" })
+  .middleware([comPerfil("parceiros.editar")])
+  .validator((d: unknown) =>
+    z.object({ parceiro_id: z.string().uuid(), anexo_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) =>
+    context.banco(async (c) => {
+      const ok = await c.query(
+        "SELECT 1 FROM anexos WHERE id = $1 AND entidade = 'parceiro' AND entidade_id = $2 AND ativo",
+        [data.anexo_id, data.parceiro_id],
+      );
+      if (!ok.rowCount) throw new ErroApp("Envie o arquivo do logo primeiro.");
+      await c.query("UPDATE parceiros SET logo_anexo_id = $1 WHERE id = $2", [
+        data.anexo_id,
+        data.parceiro_id,
+      ]);
+      return { ok: true as const };
+    }),
+  );
+
+export interface DadosCnpj {
+  razao_social: string;
+  nome_fantasia: string;
+  cep: string;
+  logradouro: string;
+  numero_endereco: string;
+  complemento: string;
+  bairro: string;
+  cidade: string;
+  uf: string;
+  email: string;
+  telefone: string;
+  porte: string;
+  segmento: string;
+  situacao: string;
+}
+
+/**
+ * Preenche o cadastro a partir do CNPJ (dados públicos da Receita, via BrasilAPI).
+ * Só o número do CNPJ sai do sistema: nenhum outro dado do cadastro é enviado.
+ */
+export const consultarCnpj = createServerFn({ method: "POST" })
+  .middleware([comPerfil("parceiros.editar")])
+  .validator((d: unknown) => z.object({ cnpj: z.string().trim().max(30) }).parse(d))
+  .handler(async ({ data }): Promise<DadosCnpj> => {
+    const v = validarDocumento(data.cnpj);
+    if (v.tipo !== "cnpj" || !v.valido) throw new ErroApp("CNPJ inválido. Confira os números.");
+    if (!/^\d{14}$/.test(v.normalizado))
+      throw new ErroApp("A consulta automática ainda não aceita CNPJ com letras. Preencha à mão.");
+    let r: Response;
+    try {
+      r = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${v.normalizado}`, {
+        signal: AbortSignal.timeout(8000),
+        headers: { accept: "application/json" },
+      });
+    } catch {
+      throw new ErroApp("Não consegui consultar o CNPJ agora. Preencha à mão ou tente de novo.");
+    }
+    if (r.status === 404) throw new ErroApp("CNPJ não encontrado na Receita.");
+    if (!r.ok)
+      throw new ErroApp("A consulta de CNPJ está indisponível. Tente de novo em instantes.");
+    const j = (await r.json()) as Record<string, unknown>;
+    const t = (k: string) => (typeof j[k] === "string" ? (j[k] as string).trim() : "");
+    const tel = t("ddd_telefone_1").replace(/\D/g, "");
+    return {
+      razao_social: t("razao_social"),
+      nome_fantasia: t("nome_fantasia"),
+      cep: t("cep").replace(/\D/g, ""),
+      logradouro: [t("descricao_tipo_de_logradouro"), t("logradouro")].filter(Boolean).join(" "),
+      numero_endereco: t("numero"),
+      complemento: t("complemento"),
+      bairro: t("bairro"),
+      cidade: t("municipio"),
+      uf: t("uf"),
+      email: t("email").toLowerCase(),
+      telefone: tel,
+      porte: t("porte"),
+      segmento: t("cnae_fiscal_descricao"),
+      situacao: t("descricao_situacao_cadastral"),
+    };
+  });

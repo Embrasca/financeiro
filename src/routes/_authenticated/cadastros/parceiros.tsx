@@ -17,10 +17,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { ContatosParceiro, LogoParceiro } from "@/components/parceiro-extras";
 import { formatarDocumento } from "@/lib/dominio/documento";
 import { exigirAcao } from "@/lib/guarda-rota";
 import {
   confirmarDadosBancarios,
+  consultarCnpj,
   listarParceiros,
   PAPEIS,
   ROTULO_PAPEL,
@@ -69,6 +71,20 @@ interface Formulario {
   pix_tipo: TipoPix | "";
   pix_chave: string;
   ativo: boolean;
+  cep: string;
+  logradouro: string;
+  numero_endereco: string;
+  complemento: string;
+  bairro: string;
+  cidade: string;
+  uf: string;
+  site: string;
+  segmento: string;
+  porte: string;
+  inscricao_estadual: string;
+  inscricao_municipal: string;
+  observacoes: string;
+  logo_anexo_id: string | null;
 }
 
 const VAZIO: Formulario = {
@@ -85,6 +101,20 @@ const VAZIO: Formulario = {
   pix_tipo: "",
   pix_chave: "",
   ativo: true,
+  cep: "",
+  logradouro: "",
+  numero_endereco: "",
+  complemento: "",
+  bairro: "",
+  cidade: "",
+  uf: "",
+  site: "",
+  segmento: "",
+  porte: "",
+  inscricao_estadual: "",
+  inscricao_municipal: "",
+  observacoes: "",
+  logo_anexo_id: null,
 };
 
 const SELECT = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
@@ -283,6 +313,20 @@ function paraFormulario(p: Parceiro): Formulario {
     pix_tipo: p.pix_tipo ?? "",
     pix_chave: p.pix_chave ?? "",
     ativo: p.ativo,
+    cep: p.cep ?? "",
+    logradouro: p.logradouro ?? "",
+    numero_endereco: p.numero_endereco ?? "",
+    complemento: p.complemento ?? "",
+    bairro: p.bairro ?? "",
+    cidade: p.cidade ?? "",
+    uf: p.uf ?? "",
+    site: p.site ?? "",
+    segmento: p.segmento ?? "",
+    porte: p.porte ?? "",
+    inscricao_estadual: p.inscricao_estadual ?? "",
+    inscricao_municipal: p.inscricao_municipal ?? "",
+    observacoes: p.observacoes ?? "",
+    logo_anexo_id: p.logo_anexo_id,
   };
 }
 
@@ -309,7 +353,10 @@ function DialogoParceiro({ inicial, fechar }: { inicial: Formulario; fechar: () 
   const qc = useQueryClient();
   const [f, setF] = useState<Formulario>(inicial);
   const m = useMutation({
-    mutationFn: () => salvar({ data: { ...f, pix_tipo: f.pix_tipo || null } }),
+    mutationFn: () => {
+      const { logo_anexo_id: _logo, ...resto } = f;
+      return salvar({ data: { ...resto, pix_tipo: f.pix_tipo || null } });
+    },
     onSuccess: async () => {
       toast.success(inicial.id ? "Cadastro atualizado." : "Cadastro criado.");
       await qc.invalidateQueries({ queryKey: ["parceiros"] });
@@ -318,6 +365,37 @@ function DialogoParceiro({ inicial, fechar }: { inicial: Formulario; fechar: () 
     onError: (e) => toast.error(e.message),
   });
   const set = <K extends keyof Formulario>(k: K, v: Formulario[K]) => setF({ ...f, [k]: v });
+  const consultar = useServerFn(consultarCnpj);
+  const busca = useMutation({
+    mutationFn: () => consultar({ data: { cnpj: f.documento } }),
+    onSuccess: (d) => {
+      // Só preenche o que está vazio: nunca apaga o que a pessoa já digitou.
+      const novo = { ...f, tipo: "empresa" as const };
+      const preencher = <K extends keyof Formulario>(k: K, v: string) => {
+        if (!f[k] && v) (novo as Record<string, unknown>)[k] = v;
+      };
+      preencher("razao_social", d.razao_social);
+      preencher("nome_fantasia", d.nome_fantasia);
+      preencher("cep", d.cep);
+      preencher("logradouro", d.logradouro);
+      preencher("numero_endereco", d.numero_endereco);
+      preencher("complemento", d.complemento);
+      preencher("bairro", d.bairro);
+      preencher("cidade", d.cidade);
+      preencher("uf", d.uf);
+      preencher("email", d.email);
+      preencher("telefone", d.telefone);
+      preencher("porte", d.porte);
+      preencher("segmento", d.segmento);
+      setF(novo);
+      toast.success(
+        d.situacao
+          ? `Dados preenchidos. Situação na Receita: ${d.situacao}.`
+          : "Dados preenchidos.",
+      );
+    },
+    onError: (e) => toast.error(e.message),
+  });
   const soDigitos = f.documento.replace(/[^0-9A-Za-z]/g, "");
   const ehMei = f.tipo === "pessoa" && soDigitos.length === 14;
 
@@ -392,13 +470,25 @@ function DialogoParceiro({ inicial, fechar }: { inicial: Formulario; fechar: () 
                 : "Pode ficar em branco por enquanto; complete depois. Empresa usa CNPJ; pessoa usa CPF (ou CNPJ, se for MEI)."
             }
           >
-            <Input
-              id="par-doc"
-              value={f.documento}
-              onChange={(e) => set("documento", e.target.value)}
-              inputMode="text"
-              maxLength={30}
-            />
+            <div className="flex gap-2">
+              <Input
+                id="par-doc"
+                value={f.documento}
+                onChange={(e) => set("documento", e.target.value)}
+                inputMode="text"
+                maxLength={30}
+              />
+              {soDigitos.length === 14 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busca.isPending}
+                  onClick={() => busca.mutate()}
+                >
+                  {busca.isPending ? "Buscando…" : "Buscar por CNPJ"}
+                </Button>
+              )}
+            </div>
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="E-mail" htmlFor="par-email">
@@ -419,6 +509,144 @@ function DialogoParceiro({ inicial, fechar }: { inicial: Formulario; fechar: () 
               />
             </Field>
           </div>
+
+          {inicial.id && (
+            <LogoParceiro
+              parceiroId={inicial.id}
+              logoId={f.logo_anexo_id}
+              nome={f.razao_social}
+              aoMudar={(id) => setF({ ...f, logo_anexo_id: id })}
+            />
+          )}
+          <fieldset className="rounded-xl border border-border p-3 space-y-3">
+            <legend className="px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              Endereço
+            </legend>
+            <div className="grid grid-cols-3 gap-3">
+              <Field label="CEP" htmlFor="par-cep">
+                <Input
+                  id="par-cep"
+                  value={f.cep}
+                  maxLength={12}
+                  onChange={(e) => set("cep", e.target.value)}
+                />
+              </Field>
+              <div className="col-span-2">
+                <Field label="Logradouro" htmlFor="par-log">
+                  <Input
+                    id="par-log"
+                    value={f.logradouro}
+                    maxLength={200}
+                    onChange={(e) => set("logradouro", e.target.value)}
+                  />
+                </Field>
+              </div>
+              <Field label="Número" htmlFor="par-num">
+                <Input
+                  id="par-num"
+                  value={f.numero_endereco}
+                  maxLength={20}
+                  onChange={(e) => set("numero_endereco", e.target.value)}
+                />
+              </Field>
+              <Field label="Complemento" htmlFor="par-comp">
+                <Input
+                  id="par-comp"
+                  value={f.complemento}
+                  maxLength={100}
+                  onChange={(e) => set("complemento", e.target.value)}
+                />
+              </Field>
+              <Field label="Bairro" htmlFor="par-bairro">
+                <Input
+                  id="par-bairro"
+                  value={f.bairro}
+                  maxLength={100}
+                  onChange={(e) => set("bairro", e.target.value)}
+                />
+              </Field>
+              <div className="col-span-2">
+                <Field label="Cidade" htmlFor="par-cidade">
+                  <Input
+                    id="par-cidade"
+                    value={f.cidade}
+                    maxLength={100}
+                    onChange={(e) => set("cidade", e.target.value)}
+                  />
+                </Field>
+              </div>
+              <Field label="UF" htmlFor="par-uf">
+                <Input
+                  id="par-uf"
+                  value={f.uf}
+                  maxLength={2}
+                  onChange={(e) => set("uf", e.target.value.toUpperCase())}
+                />
+              </Field>
+            </div>
+          </fieldset>
+          <fieldset className="rounded-xl border border-border p-3 space-y-3">
+            <legend className="px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              Dados da empresa
+            </legend>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Site" htmlFor="par-site" hint="Opcional.">
+                <Input
+                  id="par-site"
+                  value={f.site}
+                  maxLength={200}
+                  onChange={(e) => set("site", e.target.value)}
+                />
+              </Field>
+              <Field label="Segmento" htmlFor="par-seg" hint="Ex.: Concessão de rodovias.">
+                <Input
+                  id="par-seg"
+                  value={f.segmento}
+                  maxLength={100}
+                  onChange={(e) => set("segmento", e.target.value)}
+                />
+              </Field>
+              <Field label="Porte" htmlFor="par-porte" hint="Ex.: Demais, ME, EPP.">
+                <Input
+                  id="par-porte"
+                  value={f.porte}
+                  maxLength={40}
+                  onChange={(e) => set("porte", e.target.value)}
+                />
+              </Field>
+              <Field label="Inscrição estadual" htmlFor="par-ie" hint="Opcional.">
+                <Input
+                  id="par-ie"
+                  value={f.inscricao_estadual}
+                  maxLength={30}
+                  onChange={(e) => set("inscricao_estadual", e.target.value)}
+                />
+              </Field>
+              <Field label="Inscrição municipal" htmlFor="par-im" hint="Opcional.">
+                <Input
+                  id="par-im"
+                  value={f.inscricao_municipal}
+                  maxLength={30}
+                  onChange={(e) => set("inscricao_municipal", e.target.value)}
+                />
+              </Field>
+            </div>
+            <Field label="Observações" htmlFor="par-obs" hint="Anotações internas.">
+              <Input
+                id="par-obs"
+                value={f.observacoes}
+                maxLength={2000}
+                onChange={(e) => set("observacoes", e.target.value)}
+              />
+            </Field>
+          </fieldset>
+          {inicial.id ? (
+            <ContatosParceiro parceiroId={inicial.id} editavel />
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Contatos e logo podem ser adicionados depois de salvar o cadastro.
+            </p>
+          )}
 
           <fieldset className="rounded-xl border border-border p-3 space-y-3">
             <legend className="px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
