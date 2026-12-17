@@ -15,7 +15,9 @@ describe("meu perfil (0012)", () => {
       ),
     );
     const { rows } = await comSessao(eu.hash, (c) =>
-      c.query("SELECT funcao, avatar_cor FROM perfis_usuario WHERE usuario_id = $1", [eu.usuarioId]),
+      c.query("SELECT funcao, avatar_cor FROM perfis_usuario WHERE usuario_id = $1", [
+        eu.usuarioId,
+      ]),
     );
     expect(rows[0]).toEqual({ funcao: "Analista", avatar_cor: "verde" });
   });
@@ -59,7 +61,9 @@ describe("meu perfil (0012)", () => {
       c.query("INSERT INTO perfis_usuario (usuario_id, funcao) VALUES ($1, 'X1')", [eu.usuarioId]),
     );
     await falhaCom(
-      comSessao(eu.hash, (c) => c.query("DELETE FROM perfis_usuario WHERE usuario_id = $1", [eu.usuarioId])),
+      comSessao(eu.hash, (c) =>
+        c.query("DELETE FROM perfis_usuario WHERE usuario_id = $1", [eu.usuarioId]),
+      ),
       SEM_PERMISSAO,
     );
   });

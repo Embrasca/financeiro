@@ -49,8 +49,14 @@ describe("títulos (0011)", () => {
   it("valor a definir exige valor zero, e valor zero exige a marca", async () => {
     const b = await base();
     await comoFin((c) => inserir(c, b, { valor: "0", aDefinir: true }));
-    await falhaCom(comoFin((c) => inserir(c, b, { valor: "0" })), VIOLA_CHECK);
-    await falhaCom(comoFin((c) => inserir(c, b, { valor: "50", aDefinir: true })), VIOLA_CHECK);
+    await falhaCom(
+      comoFin((c) => inserir(c, b, { valor: "0" })),
+      VIOLA_CHECK,
+    );
+    await falhaCom(
+      comoFin((c) => inserir(c, b, { valor: "50", aDefinir: true })),
+      VIOLA_CHECK,
+    );
   });
 
   it("só o financeiro inclui; os outros perfis só leem", async () => {
@@ -106,9 +112,13 @@ describe("títulos (0011)", () => {
 
   it("conta prevista pode ser editada (valor a definir → valor)", async () => {
     const b = await base();
-    const id = await comoFin(async (c) => (await inserir(c, b, { valor: "0", aDefinir: true })).rows[0]!.id);
+    const id = await comoFin(
+      async (c) => (await inserir(c, b, { valor: "0", aDefinir: true })).rows[0]!.id,
+    );
     await comoFin((c) =>
-      c.query("UPDATE titulos SET valor_bruto = 250.5, valor_a_definir = false WHERE id = $1", [id]),
+      c.query("UPDATE titulos SET valor_bruto = 250.5, valor_a_definir = false WHERE id = $1", [
+        id,
+      ]),
     );
     const { rows } = await dono().query("SELECT valor_bruto FROM titulos WHERE id = $1", [id]);
     expect(rows[0]!.valor_bruto).toBe("250.50");

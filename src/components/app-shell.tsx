@@ -156,7 +156,6 @@ const NAV: ItemNav[] = [
     rotulo: "Contas bancárias",
     icone: Landmark,
     acao: "financeiro.ler",
-    emBreve: "Fase 2",
   },
   { tipo: "secao", rotulo: "Controle" },
   { to: "/alertas", rotulo: "Alertas", icone: ShieldCheck },

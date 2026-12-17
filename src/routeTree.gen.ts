@@ -26,6 +26,7 @@ import { Route as AuthenticatedAdminIntegracoesRouteImport } from './routes/_aut
 import { Route as AuthenticatedAdminRegrasRouteImport } from './routes/_authenticated/admin/regras'
 import { Route as AuthenticatedAdminUsuariosRouteImport } from './routes/_authenticated/admin/usuarios'
 import { Route as AuthenticatedCadastrosCategoriasRouteImport } from './routes/_authenticated/cadastros/categorias'
+import { Route as AuthenticatedCadastrosContasBancariasRouteImport } from './routes/_authenticated/cadastros/contas-bancarias'
 import { Route as AuthenticatedCadastrosParceirosRouteImport } from './routes/_authenticated/cadastros/parceiros'
 import { Route as AuthenticatedTitulosPagarRouteImport } from './routes/_authenticated/titulos/pagar'
 import { Route as ApiAnexosIndexRouteImport } from './routes/api/anexos/index'
@@ -122,6 +123,12 @@ const AuthenticatedCadastrosCategoriasRoute =
     path: '/cadastros/categorias',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedCadastrosContasBancariasRoute =
+  AuthenticatedCadastrosContasBancariasRouteImport.update({
+    id: '/cadastros/contas-bancarias',
+    path: '/cadastros/contas-bancarias',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCadastrosParceirosRoute =
   AuthenticatedCadastrosParceirosRouteImport.update({
     id: '/cadastros/parceiros',
@@ -167,6 +174,7 @@ export interface FileRoutesByFullPath {
   '/admin/regras': typeof AuthenticatedAdminRegrasRoute
   '/admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/cadastros/categorias': typeof AuthenticatedCadastrosCategoriasRoute
+  '/cadastros/contas-bancarias': typeof AuthenticatedCadastrosContasBancariasRoute
   '/cadastros/parceiros': typeof AuthenticatedCadastrosParceirosRoute
   '/titulos/pagar': typeof AuthenticatedTitulosPagarRoute
   '/api/anexos/$id': typeof ApiAnexosIdRoute
@@ -190,6 +198,7 @@ export interface FileRoutesByTo {
   '/admin/regras': typeof AuthenticatedAdminRegrasRoute
   '/admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/cadastros/categorias': typeof AuthenticatedCadastrosCategoriasRoute
+  '/cadastros/contas-bancarias': typeof AuthenticatedCadastrosContasBancariasRoute
   '/cadastros/parceiros': typeof AuthenticatedCadastrosParceirosRoute
   '/titulos/pagar': typeof AuthenticatedTitulosPagarRoute
   '/api/anexos/$id': typeof ApiAnexosIdRoute
@@ -215,6 +224,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/regras': typeof AuthenticatedAdminRegrasRoute
   '/_authenticated/admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/_authenticated/cadastros/categorias': typeof AuthenticatedCadastrosCategoriasRoute
+  '/_authenticated/cadastros/contas-bancarias': typeof AuthenticatedCadastrosContasBancariasRoute
   '/_authenticated/cadastros/parceiros': typeof AuthenticatedCadastrosParceirosRoute
   '/_authenticated/titulos/pagar': typeof AuthenticatedTitulosPagarRoute
   '/api/anexos/$id': typeof ApiAnexosIdRoute
@@ -240,6 +250,7 @@ export interface FileRouteTypes {
     | '/admin/regras'
     | '/admin/usuarios'
     | '/cadastros/categorias'
+    | '/cadastros/contas-bancarias'
     | '/cadastros/parceiros'
     | '/titulos/pagar'
     | '/api/anexos/$id'
@@ -263,6 +274,7 @@ export interface FileRouteTypes {
     | '/admin/regras'
     | '/admin/usuarios'
     | '/cadastros/categorias'
+    | '/cadastros/contas-bancarias'
     | '/cadastros/parceiros'
     | '/titulos/pagar'
     | '/api/anexos/$id'
@@ -287,6 +299,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/regras'
     | '/_authenticated/admin/usuarios'
     | '/_authenticated/cadastros/categorias'
+    | '/_authenticated/cadastros/contas-bancarias'
     | '/_authenticated/cadastros/parceiros'
     | '/_authenticated/titulos/pagar'
     | '/api/anexos/$id'
@@ -429,6 +442,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCadastrosCategoriasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/cadastros/contas-bancarias': {
+      id: '/_authenticated/cadastros/contas-bancarias'
+      path: '/cadastros/contas-bancarias'
+      fullPath: '/cadastros/contas-bancarias'
+      preLoaderRoute: typeof AuthenticatedCadastrosContasBancariasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/cadastros/parceiros': {
       id: '/_authenticated/cadastros/parceiros'
       path: '/cadastros/parceiros'
@@ -477,6 +497,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRegrasRoute: typeof AuthenticatedAdminRegrasRoute
   AuthenticatedAdminUsuariosRoute: typeof AuthenticatedAdminUsuariosRoute
   AuthenticatedCadastrosCategoriasRoute: typeof AuthenticatedCadastrosCategoriasRoute
+  AuthenticatedCadastrosContasBancariasRoute: typeof AuthenticatedCadastrosContasBancariasRoute
   AuthenticatedCadastrosParceirosRoute: typeof AuthenticatedCadastrosParceirosRoute
   AuthenticatedTitulosPagarRoute: typeof AuthenticatedTitulosPagarRoute
 }
@@ -491,6 +512,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRegrasRoute: AuthenticatedAdminRegrasRoute,
   AuthenticatedAdminUsuariosRoute: AuthenticatedAdminUsuariosRoute,
   AuthenticatedCadastrosCategoriasRoute: AuthenticatedCadastrosCategoriasRoute,
+  AuthenticatedCadastrosContasBancariasRoute:
+    AuthenticatedCadastrosContasBancariasRoute,
   AuthenticatedCadastrosParceirosRoute: AuthenticatedCadastrosParceirosRoute,
   AuthenticatedTitulosPagarRoute: AuthenticatedTitulosPagarRoute,
 }

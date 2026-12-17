@@ -31,6 +31,9 @@ export interface Titulo {
   motivo_cancelamento: string | null;
   origem: string;
   dias_atraso: number;
+  /** Preenchidos quando a conta já foi paga (baixa). */
+  data_pagamento: string | null;
+  valor_pago: string | null;
 }
 
 const HOJE = "(now() AT TIME ZONE 'America/Sao_Paulo')::date";
@@ -47,10 +50,12 @@ export const listarTitulosPagar = createServerFn({ method: "GET" })
                      ELSE t.situacao::text END AS situacao,
                 t.situacao::text AS situacao_gravada, t.motivo_cancelamento, t.origem,
                 CASE WHEN t.situacao = 'prevista' AND t.vencimento < ${HOJE}
-                     THEN (${HOJE} - t.vencimento) ELSE 0 END AS dias_atraso
+                     THEN (${HOJE} - t.vencimento) ELSE 0 END AS dias_atraso,
+                bx.data_efetiva::text AS data_pagamento, bx.valor_total::text AS valor_pago
          FROM titulos t
          JOIN parceiros p ON p.id = t.parceiro_id
          JOIN categorias cat ON cat.id = t.categoria_id
+         LEFT JOIN baixas bx ON bx.titulo_id = t.id
          WHERE t.natureza = 'pagar'
          ORDER BY t.vencimento, lower(p.razao_social), t.descricao`,
       );
