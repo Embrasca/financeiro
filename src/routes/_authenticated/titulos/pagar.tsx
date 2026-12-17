@@ -855,8 +855,8 @@ function DialogoConta({ inicial, fechar }: { inicial: Formulario; fechar: () => 
             <DialogTitle>{inicial.id ? "Editar conta a pagar" : "Nova conta a pagar"}</DialogTitle>
             <DialogDescription>
               Fornecedor, descrição, categoria, vencimento e valor são obrigatórios. A competência é
-              o mês do vencimento. Se o fornecedor ou a categoria não existir, digite o nome e use
-              “Adicionar novo”.
+              o mês do vencimento. Se o fornecedor não existir, digite o nome e use “Adicionar
+              fornecedor”.
             </DialogDescription>
           </DialogHeader>
           {recuperado && !alterado && (
