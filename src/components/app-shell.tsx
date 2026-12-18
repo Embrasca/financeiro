@@ -10,6 +10,7 @@ import {
   FileSpreadsheet,
   FolderTree,
   HandCoins,
+  Table2,
   HardDrive,
   HeartPulse,
   KeyRound,
@@ -78,6 +79,12 @@ const NAV: ItemNav[] = [
     to: "/titulos/receber",
     rotulo: "Contas a receber",
     icone: HandCoins,
+    acao: "financeiro.ler",
+  },
+  {
+    to: "/titulos/tabelao",
+    rotulo: "Tabelão geral",
+    icone: Table2,
     acao: "financeiro.ler",
   },
   {
