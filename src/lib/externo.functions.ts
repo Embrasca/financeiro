@@ -246,6 +246,16 @@ export interface DetalheExterno {
     novo_fim: string | null;
   }[];
   pedidos: PedidoCusto[];
+  documentos: DocumentoExterno[];
+}
+
+export interface DocumentoExterno {
+  id: string;
+  nome: string;
+  tamanho: number;
+  tipo_documento: string;
+  criado_em: string;
+  meu: boolean;
 }
 
 export const detalheExterno = createServerFn({ method: "GET" })
@@ -300,7 +310,19 @@ export const detalheExterno = createServerFn({ method: "GET" })
          ORDER BY p.criado_em DESC`,
         [data.id],
       );
-      return { contrato, acesso, itens, aditivos: ad.rows, pedidos: pe.rows };
+      // O banco (RLS) já separa: o convidado vê os que enviou; os do contrato/aditivos só com "ver valores".
+      const dc = await db.query<DocumentoExterno>(
+        `SELECT a.id, a.nome_armazenado AS nome, a.tamanho::int AS tamanho, a.tipo_documento,
+                a.criado_em::text, (a.criado_por = (SELECT public.usuario_atual())) AS meu
+         FROM anexos a
+         WHERE a.ativo AND (
+           (a.entidade = 'contrato' AND a.entidade_id = $1)
+           OR (a.entidade = 'aditivo' AND a.entidade_id IN
+                 (SELECT id FROM contrato_aditivos WHERE contrato_id = $1)))
+         ORDER BY a.criado_em DESC LIMIT 100`,
+        [data.id],
+      );
+      return { contrato, acesso, itens, aditivos: ad.rows, pedidos: pe.rows, documentos: dc.rows };
     }),
   );
 

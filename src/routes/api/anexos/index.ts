@@ -74,7 +74,13 @@ export const Route = createFileRoute("/api/anexos/")({
           if (!dados.success) throw new ErroApp("Dados do documento inválidos.");
           const d = dados.data;
 
-          if (!podeEnviarAnexo(sessao.usuario.perfis, d.entidade)) throw semPermissao();
+          if (sessao.usuario.perfis.includes("externo")) {
+            // Convidado: só documentos do próprio contrato, na pasta de contratos.
+            // Quem pode qual contrato é decidido pelo banco (RLS) ao gravar.
+            if (d.entidade !== "contrato" || !d.entidade_id || d.tipo_pasta !== "contratos") {
+              throw semPermissao();
+            }
+          } else if (!podeEnviarAnexo(sessao.usuario.perfis, d.entidade)) throw semPermissao();
           const arquivo = form.get("arquivo");
           if (!(arquivo instanceof File)) throw new ErroApp("Selecione um arquivo.");
           if ((d.tipo_pasta === "testes") !== (d.entidade === "teste_integracao")) {

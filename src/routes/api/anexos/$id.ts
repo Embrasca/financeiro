@@ -21,7 +21,12 @@ export const Route = createFileRoute("/api/anexos/$id")({
         try {
           const sessao = await sessaoDaRequisicao(request);
           if (!sessao) return Response.json({ erro: "Sessão expirada." }, { status: 401 });
-          if (!pode(sessao.usuario.perfis, "anexos.baixar")) throw semPermissao();
+          // Convidado: o banco (RLS) só devolve os documentos que ele pode ver.
+          if (
+            !sessao.usuario.perfis.includes("externo") &&
+            !pode(sessao.usuario.perfis, "anexos.baixar")
+          )
+            throw semPermissao();
           const id = z.uuid().safeParse(params.id);
           if (!id.success) throw naoEncontrado();
 

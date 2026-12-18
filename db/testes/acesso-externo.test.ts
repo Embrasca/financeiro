@@ -7,7 +7,13 @@ const REGRA = "EMB13";
 
 /** Financeiro monta um contrato com 2 itens e convida uma pessoa de fora. */
 async function cenario(
-  flags: { valores?: boolean; andamento?: boolean; custos?: boolean; validade?: string } = {},
+  flags: {
+    valores?: boolean;
+    andamento?: boolean;
+    custos?: boolean;
+    documentos?: boolean;
+    validade?: string;
+  } = {},
 ) {
   const email = `${unico("ext")}@fora.test`;
   const base = await como(["financeiro"], async (c) => {
@@ -31,7 +37,7 @@ async function cenario(
       [p.rows[0]!.id],
     );
     const acesso = await c.query<{ id: string }>(
-      `SELECT public.acesso_externo_convidar($1, 'Fulano Executor', $2, $3::date, $4, $5, false, $6) AS id`,
+      `SELECT public.acesso_externo_convidar($1, 'Fulano Executor', $2, $3::date, $4, $5, $7, $6) AS id`,
       [
         contrato,
         email,
@@ -39,6 +45,7 @@ async function cenario(
         flags.valores ?? false,
         flags.andamento ?? true,
         flags.custos ?? true,
+        flags.documentos ?? false,
       ],
     );
     return {
@@ -189,5 +196,83 @@ describe("acesso externo (0020)", () => {
       ),
       SEM_PERMISSAO,
     );
+  });
+
+  describe("documentos (0021)", () => {
+    const pasta = async () =>
+      (
+        await dono().query<{ id: string }>(
+          `INSERT INTO pastas_sharepoint (caminho, tipo, graph_item_id) VALUES ($1, 'contratos', 'g') RETURNING id`,
+          [`doc/${unico("p")}`],
+        )
+      ).rows[0]!.id;
+    const inserir = (c: import("pg").PoolClient, contrato: string, pastaId: string) =>
+      c.query<{ id: string }>(
+        `INSERT INTO anexos (entidade, entidade_id, tipo_documento, pasta_id, graph_item_id,
+                             nome_original, nome_armazenado, tamanho, sha256, mime)
+         VALUES ('contrato', $1, 'DOCEXT', $2, $3, 'a.pdf', 'a.pdf', 10, $4, 'application/pdf')
+         RETURNING id`,
+        [contrato, pastaId, `g-${unico("a")}`, "c".repeat(64)],
+      );
+
+    it("com a permissão, envia e vê o que enviou; documento do contrato só com 'ver valores'", async () => {
+      const x = await cenario({ documentos: true });
+      const pastaId = await pasta();
+      const meu = await comSessao(x.hash, (c) => inserir(c, x.contrato, pastaId));
+      // documento enviado pelo financeiro (PDF do contrato)
+      await como(["financeiro"], (c) => inserir(c, x.contrato, pastaId));
+      const lista = await comSessao(x.hash, (c) =>
+        c.query("SELECT id FROM anexos WHERE entidade = 'contrato'"),
+      );
+      expect(lista.rows.map((r) => r.id)).toEqual([meu.rows[0]!.id]);
+    });
+
+    it("com 'ver valores', também vê os documentos do contrato", async () => {
+      const x = await cenario({ documentos: true, valores: true });
+      const pastaId = await pasta();
+      await comSessao(x.hash, (c) => inserir(c, x.contrato, pastaId));
+      await como(["financeiro"], (c) => inserir(c, x.contrato, pastaId));
+      const lista = await comSessao(x.hash, (c) =>
+        c.query("SELECT id FROM anexos WHERE entidade = 'contrato'"),
+      );
+      expect(lista.rowCount).toBe(2);
+    });
+
+    it("sem a permissão, não envia", async () => {
+      const x = await cenario({ documentos: false });
+      const pastaId = await pasta();
+      await falhaCom(
+        comSessao(x.hash, (c) => inserir(c, x.contrato, pastaId)),
+        SEM_PERMISSAO,
+      );
+    });
+
+    it("não envia para outro contrato", async () => {
+      const x = await cenario({ documentos: true });
+      const pastaId = await pasta();
+      await falhaCom(
+        comSessao(x.hash, (c) => inserir(c, x.outro, pastaId)),
+        SEM_PERMISSAO,
+      );
+    });
+
+    it("cria só a pasta de contratos", async () => {
+      const x = await cenario({ documentos: true });
+      await comSessao(x.hash, (c) =>
+        c.query(
+          `INSERT INTO pastas_sharepoint (caminho, tipo, graph_item_id) VALUES ($1, 'contratos', 'g')`,
+          [`ext/${unico("p")}`],
+        ),
+      );
+      await falhaCom(
+        comSessao(x.hash, (c) =>
+          c.query(
+            `INSERT INTO pastas_sharepoint (caminho, tipo, graph_item_id) VALUES ($1, 'folha', 'g')`,
+            [`ext/${unico("q")}`],
+          ),
+        ),
+        SEM_PERMISSAO,
+      );
+    });
   });
 });

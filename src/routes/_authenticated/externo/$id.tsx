@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Pencil, Plus } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, FileText, Paperclip, Pencil, Plus } from "lucide-react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/campos";
 import { Carregando, ErroCarregamento } from "@/components/estados";
@@ -20,12 +20,14 @@ import {
 import { Input } from "@/components/ui/input";
 import { deBanco, formatar } from "@/lib/dominio/dinheiro";
 import { formatarData } from "@/lib/dominio/formatos";
+import { ACCEPT_UPLOAD, enviarAnexo } from "@/lib/upload";
 import {
   atualizarAndamento,
   detalheExterno,
   pedirCusto,
   ROTULO_ENTREGA,
   SITUACOES_ENTREGA,
+  type DocumentoExterno,
   type ItemExterno,
 } from "@/lib/externo.functions";
 
@@ -48,7 +50,7 @@ function ContratoExterno() {
   const [custo, setCusto] = useState(false);
   if (q.isPending) return <Carregando />;
   if (q.isError) return <ErroCarregamento erro={q.error} tentarDeNovo={() => q.refetch()} />;
-  const { contrato: c, acesso, itens, aditivos, pedidos } = q.data;
+  const { contrato: c, acesso, itens, aditivos, pedidos, documentos } = q.data;
   const entregues = itens.filter((i) => i.entrega_situacao === "entregue").length;
 
   return (
@@ -178,6 +180,15 @@ function ContratoExterno() {
         </section>
       )}
 
+      {(acesso.anexar_documentos || documentos.length > 0) && (
+        <Documentos
+          contratoId={id}
+          cliente={c.cliente}
+          podeEnviar={acesso.anexar_documentos}
+          documentos={documentos}
+        />
+      )}
+
       {item && <DialogoAndamento item={item} contratoId={id} onClose={() => setItem(null)} />}
       {custo && <DialogoCusto contratoId={id} onClose={() => setCusto(false)} />}
     </>
@@ -298,5 +309,87 @@ function DialogoCusto({ contratoId, onClose }: { contratoId: string; onClose: ()
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function Documentos({
+  contratoId,
+  cliente,
+  podeEnviar,
+  documentos,
+}: {
+  contratoId: string;
+  cliente: string;
+  podeEnviar: boolean;
+  documentos: DocumentoExterno[];
+}) {
+  const qc = useQueryClient();
+  const arquivo = useRef<HTMLInputElement>(null);
+  const m = useMutation({
+    mutationFn: (arq: File) => {
+      const hoje = new Date().toISOString().slice(0, 10);
+      return enviarAnexo(arq, {
+        entidade: "contrato",
+        entidade_id: contratoId,
+        tipo_documento: "DOCEXT",
+        tipo_pasta: "contratos",
+        competencia: `${hoje.slice(0, 7)}-01`,
+        data: hoje,
+        parceiro: cliente,
+        descricao: arq.name.replace(/\.[^.]+$/, "").slice(0, 80),
+      });
+    },
+    onSuccess: async () => {
+      toast.success("Documento enviado.");
+      await qc.invalidateQueries({ queryKey: ["externo", "contrato", contratoId] });
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  return (
+    <section className="rounded-2xl border border-border bg-card p-5 shadow-soft space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-display font-semibold">Documentos</h2>
+          <p className="text-sm text-muted-foreground">PDF, imagem, XML ou CSV de até 20 MB.</p>
+        </div>
+        {podeEnviar && (
+          <>
+            <Button disabled={m.isPending} onClick={() => arquivo.current?.click()}>
+              <Paperclip className="size-4 mr-1" /> {m.isPending ? "Enviando…" : "Enviar documento"}
+            </Button>
+            <input
+              ref={arquivo}
+              type="file"
+              accept={ACCEPT_UPLOAD}
+              className="hidden"
+              onChange={(e) => {
+                const arq = e.target.files?.[0];
+                if (arq) m.mutate(arq);
+                e.target.value = "";
+              }}
+            />
+          </>
+        )}
+      </div>
+      {documentos.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nenhum documento ainda.</p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {documentos.map((d) => (
+            <li key={d.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+              <a
+                href={`/api/anexos/${d.id}`}
+                className="inline-flex items-center gap-2 font-medium text-primary hover:underline"
+              >
+                <FileText className="size-4" /> {d.nome}
+              </a>
+              <span className="text-xs text-muted-foreground">
+                {d.meu ? "Enviado por você" : "Embrasca"} · {formatarData(d.criado_em.slice(0, 10))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
