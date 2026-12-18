@@ -89,6 +89,18 @@ const NAV: ItemNav[] = [
     acao: "financeiro.ler",
   },
   {
+    to: "/equipe",
+    rotulo: "Equipe",
+    icone: Users,
+    acao: "financeiro.ler",
+  },
+  {
+    to: "/dividas",
+    rotulo: "Dívidas",
+    icone: Landmark,
+    acao: "financeiro.ler",
+  },
+  {
     to: "/planejamento",
     rotulo: "Planejamento",
     icone: TrendingUp,

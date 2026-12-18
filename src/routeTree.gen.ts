@@ -16,6 +16,8 @@ import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAcessoNegadoRouteImport } from './routes/_authenticated/acesso-negado'
 import { Route as AuthenticatedAlertasRouteImport } from './routes/_authenticated/alertas'
 import { Route as AuthenticatedAuditoriaRouteImport } from './routes/_authenticated/auditoria'
+import { Route as AuthenticatedDividasRouteImport } from './routes/_authenticated/dividas'
+import { Route as AuthenticatedEquipeRouteImport } from './routes/_authenticated/equipe'
 import { Route as AuthenticatedPlanejamentoRouteImport } from './routes/_authenticated/planejamento'
 import { Route as ApiSaudeRouteImport } from './routes/api/saude'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
@@ -73,6 +75,16 @@ const AuthenticatedAlertasRoute = AuthenticatedAlertasRouteImport.update({
 const AuthenticatedAuditoriaRoute = AuthenticatedAuditoriaRouteImport.update({
   id: '/auditoria',
   path: '/auditoria',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedDividasRoute = AuthenticatedDividasRouteImport.update({
+  id: '/dividas',
+  path: '/dividas',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedEquipeRoute = AuthenticatedEquipeRouteImport.update({
+  id: '/equipe',
+  path: '/equipe',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedPlanejamentoRoute =
@@ -212,6 +224,8 @@ export interface FileRoutesByFullPath {
   '/acesso-negado': typeof AuthenticatedAcessoNegadoRoute
   '/alertas': typeof AuthenticatedAlertasRoute
   '/auditoria': typeof AuthenticatedAuditoriaRoute
+  '/dividas': typeof AuthenticatedDividasRoute
+  '/equipe': typeof AuthenticatedEquipeRoute
   '/planejamento': typeof AuthenticatedPlanejamentoRoute
   '/api/saude': typeof ApiSaudeRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -242,6 +256,8 @@ export interface FileRoutesByTo {
   '/acesso-negado': typeof AuthenticatedAcessoNegadoRoute
   '/alertas': typeof AuthenticatedAlertasRoute
   '/auditoria': typeof AuthenticatedAuditoriaRoute
+  '/dividas': typeof AuthenticatedDividasRoute
+  '/equipe': typeof AuthenticatedEquipeRoute
   '/planejamento': typeof AuthenticatedPlanejamentoRoute
   '/api/saude': typeof ApiSaudeRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -275,6 +291,8 @@ export interface FileRoutesById {
   '/_authenticated/acesso-negado': typeof AuthenticatedAcessoNegadoRoute
   '/_authenticated/alertas': typeof AuthenticatedAlertasRoute
   '/_authenticated/auditoria': typeof AuthenticatedAuditoriaRoute
+  '/_authenticated/dividas': typeof AuthenticatedDividasRoute
+  '/_authenticated/equipe': typeof AuthenticatedEquipeRoute
   '/_authenticated/planejamento': typeof AuthenticatedPlanejamentoRoute
   '/api/saude': typeof ApiSaudeRoute
   '/auth/callback': typeof AuthCallbackRoute
@@ -309,6 +327,8 @@ export interface FileRouteTypes {
     | '/acesso-negado'
     | '/alertas'
     | '/auditoria'
+    | '/dividas'
+    | '/equipe'
     | '/planejamento'
     | '/api/saude'
     | '/auth/callback'
@@ -339,6 +359,8 @@ export interface FileRouteTypes {
     | '/acesso-negado'
     | '/alertas'
     | '/auditoria'
+    | '/dividas'
+    | '/equipe'
     | '/planejamento'
     | '/api/saude'
     | '/auth/callback'
@@ -371,6 +393,8 @@ export interface FileRouteTypes {
     | '/_authenticated/acesso-negado'
     | '/_authenticated/alertas'
     | '/_authenticated/auditoria'
+    | '/_authenticated/dividas'
+    | '/_authenticated/equipe'
     | '/_authenticated/planejamento'
     | '/api/saude'
     | '/auth/callback'
@@ -460,6 +484,20 @@ declare module '@tanstack/react-router' {
       path: '/auditoria'
       fullPath: '/auditoria'
       preLoaderRoute: typeof AuthenticatedAuditoriaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/dividas': {
+      id: '/_authenticated/dividas'
+      path: '/dividas'
+      fullPath: '/dividas'
+      preLoaderRoute: typeof AuthenticatedDividasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/equipe': {
+      id: '/_authenticated/equipe'
+      path: '/equipe'
+      fullPath: '/equipe'
+      preLoaderRoute: typeof AuthenticatedEquipeRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/planejamento': {
@@ -630,6 +668,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAcessoNegadoRoute: typeof AuthenticatedAcessoNegadoRoute
   AuthenticatedAlertasRoute: typeof AuthenticatedAlertasRoute
   AuthenticatedAuditoriaRoute: typeof AuthenticatedAuditoriaRoute
+  AuthenticatedDividasRoute: typeof AuthenticatedDividasRoute
+  AuthenticatedEquipeRoute: typeof AuthenticatedEquipeRoute
   AuthenticatedPlanejamentoRoute: typeof AuthenticatedPlanejamentoRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedAdminAcessosRoute: typeof AuthenticatedAdminAcessosRoute
@@ -652,6 +692,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAcessoNegadoRoute: AuthenticatedAcessoNegadoRoute,
   AuthenticatedAlertasRoute: AuthenticatedAlertasRoute,
   AuthenticatedAuditoriaRoute: AuthenticatedAuditoriaRoute,
+  AuthenticatedDividasRoute: AuthenticatedDividasRoute,
+  AuthenticatedEquipeRoute: AuthenticatedEquipeRoute,
   AuthenticatedPlanejamentoRoute: AuthenticatedPlanejamentoRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAdminAcessosRoute: AuthenticatedAdminAcessosRoute,
