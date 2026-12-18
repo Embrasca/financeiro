@@ -5,7 +5,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { deTexto, paraBanco } from "@/lib/dominio/dinheiro";
+import { deBanco, deTexto, paraBanco } from "@/lib/dominio/dinheiro";
 import { comPerfil } from "@/lib/middleware";
 import { ErroApp, naoEncontrado } from "@/lib/server/erros";
 
@@ -136,6 +136,9 @@ export const registrarBaixa = createServerFn({ method: "POST" })
         titulo_id: z.string().uuid(),
         data_efetiva: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe a data do pagamento."),
         conta_bancaria_id: z.string().uuid("Escolha a conta bancária."),
+        /** Só no recebimento (conta a receber): quanto da conta está sendo quitado agora. Vazio = o saldo todo. */
+        valor_principal: z.string().trim().max(20).default(""),
+        retencoes: dinheiroOpcional.default(""),
         juros: dinheiroOpcional,
         multa: dinheiroOpcional,
         desconto: dinheiroOpcional,
@@ -144,27 +147,47 @@ export const registrarBaixa = createServerFn({ method: "POST" })
           .trim()
           .max(300)
           .transform((v) => (v === "" ? null : v)),
-        comprovante_anexo_id: z.string().uuid("Envie o comprovante."),
+        /** Obrigatório no pagamento; opcional no recebimento. */
+        comprovante_anexo_id: z.string().uuid().nullable().default(null),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) =>
     context.banco(async (c) => {
-      const t = await c.query<{ valor_liquido: string }>(
-        "SELECT valor_liquido::text FROM titulos WHERE id = $1",
+      const t = await c.query<{ natureza: string; valor_liquido: string; recebido: string }>(
+        `SELECT natureza::text, valor_liquido::text, public.titulo_recebido(id)::text AS recebido
+         FROM titulos WHERE id = $1`,
         [data.titulo_id],
       );
-      if (!t.rows[0]) throw naoEncontrado();
+      const titulo = t.rows[0];
+      if (!titulo) throw naoEncontrado();
+      const recebendo = titulo.natureza === "receber";
+      if (!recebendo && !data.comprovante_anexo_id) throw new ErroApp("Envie o comprovante.");
+      let principal = titulo.valor_liquido;
+      if (recebendo) {
+        const saldo = deBanco(titulo.valor_liquido) - deBanco(titulo.recebido);
+        if (data.valor_principal === "") principal = paraBanco(saldo);
+        else {
+          try {
+            const v = deTexto(data.valor_principal);
+            if (v <= 0) throw new Error();
+            principal = paraBanco(v);
+          } catch {
+            throw new ErroApp("Valor recebido inválido. Use o formato 1.234,56.");
+          }
+        }
+      }
       await c.query(
         `INSERT INTO baixas (id, titulo_id, data_efetiva, conta_bancaria_id, valor_principal,
-                             juros, multa, desconto, comprovante_anexo_id, observacao)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+                             retencoes, juros, multa, desconto, comprovante_anexo_id, observacao)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
         [
           data.id,
           data.titulo_id,
           data.data_efetiva,
           data.conta_bancaria_id,
-          t.rows[0].valor_liquido,
+          principal,
+          recebendo ? data.retencoes : "0.00",
           data.juros,
           data.multa,
           data.desconto,
@@ -173,5 +196,57 @@ export const registrarBaixa = createServerFn({ method: "POST" })
         ],
       );
       return { id: data.id };
+    }),
+  );
+
+export interface BaixaLinha {
+  id: string;
+  data_efetiva: string;
+  conta_bancaria: string;
+  valor_principal: string;
+  retencoes: string;
+  valor_caixa: string;
+  observacao: string | null;
+  estornada: boolean;
+  motivo_estorno: string | null;
+}
+
+/** Recebimentos de uma conta (inclui os estornados, para a trilha ficar visível). */
+export const baixasDoTitulo = createServerFn({ method: "GET" })
+  .middleware([comPerfil("financeiro.ler")])
+  .validator((d: unknown) => z.object({ titulo_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) =>
+    context.banco(async (c) => {
+      const { rows } = await c.query<BaixaLinha>(
+        `SELECT b.id, b.data_efetiva::text, cb.nome AS conta_bancaria, b.valor_principal::text,
+                b.retencoes::text, b.valor_caixa::text, b.observacao,
+                (e.id IS NOT NULL) AS estornada, e.motivo AS motivo_estorno
+         FROM baixas b
+         JOIN contas_bancarias cb ON cb.id = b.conta_bancaria_id
+         LEFT JOIN baixa_estornos e ON e.baixa_id = b.id
+         WHERE b.titulo_id = $1 ORDER BY b.data_efetiva, b.criado_em`,
+        [data.titulo_id],
+      );
+      return rows;
+    }),
+  );
+
+export const estornarBaixa = createServerFn({ method: "POST" })
+  .middleware([comPerfil("baixas.editar")])
+  .validator((d: unknown) =>
+    z
+      .object({
+        baixa_id: z.string().uuid(),
+        motivo: z.string().trim().min(5, "Explique o motivo (mínimo 5 letras).").max(300),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) =>
+    context.banco(async (c) => {
+      await c.query("INSERT INTO baixa_estornos (baixa_id, motivo) VALUES ($1, $2)", [
+        data.baixa_id,
+        data.motivo,
+      ]);
+      return { ok: true };
     }),
   );

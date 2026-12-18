@@ -8,6 +8,7 @@ import {
   History,
   CircleDollarSign,
   HandCoins,
+  Undo2,
   FileUp,
   Pencil,
   Plus,
@@ -36,6 +37,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { DialogoBaixa } from "@/components/dialogo-baixa";
 import { DialogoParceiroRapido as DialogoFornecedorRapido } from "@/components/dialogo-parceiro-rapido";
+import { baixasDoTitulo, estornarBaixa } from "@/lib/baixas.functions";
 import { useCompetencia } from "@/lib/competencia-context";
 import { rotuloCompetencia } from "@/lib/dominio/competencia";
 import { deBanco, deTexto, formatar } from "@/lib/dominio/dinheiro";
@@ -211,6 +213,7 @@ function ContasAReceber() {
   );
   const [cancelando, setCancelando] = useState<Titulo | null>(null);
   const [pagando, setPagando] = useState<Titulo | null>(null);
+  const [estornando, setEstornando] = useState<Titulo | null>(null);
   const [importando, setImportando] = useState(acao === "importar" && editavel);
   useEffect(() => {
     if (acao) void navegar({ to: "/titulos/receber", search: {}, replace: true });
@@ -285,10 +288,11 @@ function ContasAReceber() {
   const abertas = doMes.filter((t) => t.situacao === "prevista" || t.situacao === "vencida");
   const vencidas = doMes.filter((t) => t.situacao === "vencida");
   const recebidas = doMes.filter((t) => t.situacao === "paga");
-  const somaRecebido = recebidas.reduce(
-    (a, t) => a + (t.valor_pago ? deBanco(t.valor_pago) : centavos(t)),
-    0,
-  );
+  // Recebido = tudo o que entrou (inclusive parcial) nas contas do período.
+  const somaRecebido = doMes.reduce((a, t) => a + (t.valor_pago ? deBanco(t.valor_pago) : 0), 0);
+  const recebidoDe = (t: Titulo) => (t.valor_recebido ? deBanco(t.valor_recebido) : 0);
+  const saldoDe = (t: Titulo) =>
+    (t.valor_liquido ? deBanco(t.valor_liquido) : centavos(t)) - recebidoDe(t);
   const totaisCliente = new Map<string, number>();
   for (const t of abertas)
     totaisCliente.set(t.parceiro, (totaisCliente.get(t.parceiro) ?? 0) + centavos(t));
@@ -618,6 +622,12 @@ function ContasAReceber() {
                         {s.rotulo}
                         {t.situacao === "vencida" && ` · ${t.dias_atraso}d`}
                       </Badge>
+                      {t.situacao !== "paga" && t.situacao !== "cancelada" && recebidoDe(t) > 0 && (
+                        <div className="text-xs text-muted-foreground mt-1">
+                          <Badge variant="aviso">Parcial</Badge> Recebido {formatar(recebidoDe(t))}{" "}
+                          · saldo {formatar(saldoDe(t))}
+                        </div>
+                      )}
                       {t.situacao === "paga" && t.data_pagamento && (
                         <div className="text-xs text-muted-foreground mt-1">
                           Recebida em {formatarData(t.data_pagamento)}
@@ -638,6 +648,11 @@ function ContasAReceber() {
                             <HandCoins className="size-4 mr-1" /> Receber
                           </Button>
                         )}
+                      {pode("baixas.editar") && recebidoDe(t) > 0 && t.situacao !== "cancelada" && (
+                        <Button size="sm" variant="ghost" onClick={() => setEstornando(t)}>
+                          <Undo2 className="size-4 mr-1" /> Estornar
+                        </Button>
+                      )}
                       {editavel &&
                         t.situacao_gravada === "prevista" &&
                         t.origem === "contrato" &&
@@ -657,9 +672,11 @@ function ContasAReceber() {
                           >
                             <Pencil className="size-4 mr-1" /> Editar
                           </Button>
-                          <Button size="sm" variant="ghost" onClick={() => setCancelando(t)}>
-                            <X className="size-4 mr-1" /> Cancelar
-                          </Button>
+                          {recebidoDe(t) === 0 && (
+                            <Button size="sm" variant="ghost" onClick={() => setCancelando(t)}>
+                              <X className="size-4 mr-1" /> Cancelar
+                            </Button>
+                          )}
                         </>
                       )}
                     </td>
@@ -681,12 +698,13 @@ function ContasAReceber() {
             parceiro: pagando.parceiro,
             descricao: pagando.descricao,
             vencimento: pagando.vencimento,
-            valor: centavos(pagando),
+            valor: saldoDe(pagando),
             numero_documento: pagando.numero_documento,
           }}
           fechar={() => setPagando(null)}
         />
       )}
+      {estornando && <DialogoEstornos titulo={estornando} fechar={() => setEstornando(null)} />}
       {cancelando && <DialogoCancelar titulo={cancelando} fechar={() => setCancelando(null)} />}
       {importando && (
         <ImportarContas
@@ -1104,6 +1122,99 @@ function DialogoCancelar({ titulo, fechar }: { titulo: Titulo; fechar: () => voi
           <Button type="submit" form="form-cancelar" variant="destructive" disabled={m.isPending}>
             Cancelar conta
           </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Lista os recebimentos da conta e permite estornar um (o registro original nunca é apagado). */
+function DialogoEstornos({ titulo, fechar }: { titulo: Titulo; fechar: () => void }) {
+  const listar = useServerFn(baixasDoTitulo);
+  const estornar = useServerFn(estornarBaixa);
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: ["baixas-titulo", titulo.id],
+    queryFn: () => listar({ data: { titulo_id: titulo.id } }),
+  });
+  const [alvo, setAlvo] = useState<string | null>(null);
+  const [motivo, setMotivo] = useState("");
+  const m = useMutation({
+    mutationFn: () => estornar({ data: { baixa_id: alvo ?? "", motivo } }),
+    onSuccess: async () => {
+      toast.success("Recebimento estornado. A conta voltou a ficar em aberto.");
+      await qc.invalidateQueries({ queryKey: ["titulos"] });
+      await qc.invalidateQueries({ queryKey: ["contrato"] });
+      await qc.invalidateQueries({ queryKey: ["contratos"] });
+      fechar();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  return (
+    <Dialog open onOpenChange={(aberto) => !aberto && !m.isPending && fechar()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Estornar recebimento</DialogTitle>
+          <DialogDescription>
+            {titulo.parceiro} · {titulo.descricao}. O estorno desfaz o recebimento, mas o registro
+            original e o motivo ficam guardados.
+          </DialogDescription>
+        </DialogHeader>
+        {q.isLoading ? <Carregando /> : null}
+        <ul className="space-y-2">
+          {q.data?.map((b) => (
+            <li key={b.id} className="rounded-md border p-3 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span>
+                  {formatarData(b.data_efetiva)} · {b.conta_bancaria}
+                  <br />
+                  <strong className="num">{formatar(deBanco(b.valor_principal))}</strong>
+                  {deBanco(b.retencoes) > 0 && ` (retenções ${formatar(deBanco(b.retencoes))})`}
+                </span>
+                {b.estornada ? (
+                  <Badge variant="aviso">Estornado</Badge>
+                ) : (
+                  <Button size="sm" variant="outline" onClick={() => setAlvo(b.id)}>
+                    Estornar
+                  </Button>
+                )}
+              </div>
+              {b.estornada && b.motivo_estorno && (
+                <div className="text-xs text-muted-foreground mt-1">{b.motivo_estorno}</div>
+              )}
+            </li>
+          ))}
+        </ul>
+        {alvo && (
+          <form
+            id="form-estorno"
+            onSubmit={(e) => {
+              e.preventDefault();
+              m.mutate();
+            }}
+          >
+            <Field label="Motivo do estorno" htmlFor="es-motivo">
+              <Input
+                id="es-motivo"
+                value={motivo}
+                onChange={(e) => setMotivo(e.target.value)}
+                required
+                minLength={5}
+                maxLength={300}
+                placeholder="Ex.: valor lançado errado"
+              />
+            </Field>
+          </form>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={fechar} disabled={m.isPending}>
+            Fechar
+          </Button>
+          {alvo && (
+            <Button type="submit" form="form-estorno" variant="destructive" disabled={m.isPending}>
+              Confirmar estorno
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

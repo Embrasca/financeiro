@@ -35,6 +35,9 @@ export interface Titulo {
   /** Preenchidos quando a conta já foi paga (baixa). */
   data_pagamento: string | null;
   valor_pago: string | null;
+  /** Só em contas a receber: parte já recebida (sem juros/multa) e valor líquido da conta. */
+  valor_recebido?: string;
+  valor_liquido?: string;
   contrato_id: string | null;
   contrato_custo_id: string | null;
   contrato: string | null;

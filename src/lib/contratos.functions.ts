@@ -56,7 +56,7 @@ export interface ContratoLinha {
 
 /** Soma o realizado de custos: contas a pagar pagas + rateios (overhead interno). */
 const CUSTOS_REALIZADOS = `
-  coalesce((SELECT sum(b.valor_total) FROM titulos t JOIN baixas b ON b.titulo_id = t.id
+  coalesce((SELECT sum(b.valor_total) FROM titulos t JOIN baixas_ativas b ON b.titulo_id = t.id
             WHERE t.contrato_id = c.id AND t.natureza = 'pagar'), 0)
   + coalesce((SELECT sum(k.valor_previsto) FROM contrato_custos k
               WHERE k.contrato_id = c.id AND k.ativo AND k.rateio), 0)`;
@@ -69,7 +69,7 @@ export const listarContratos = createServerFn({ method: "GET" })
         `SELECT c.id, c.nome, c.numero, p.razao_social AS cliente, p.logo_anexo_id::text AS cliente_logo_id,
                 c.valor_total::text, c.inicio::text,
                 c.fim::text, c.situacao::text AS situacao,
-                coalesce((SELECT sum(b.valor_total) FROM titulos t JOIN baixas b ON b.titulo_id = t.id
+                coalesce((SELECT sum(b.valor_total) FROM titulos t JOIN baixas_ativas b ON b.titulo_id = t.id
                           WHERE t.contrato_id = c.id AND t.natureza = 'receber'), 0)::text AS recebido,
                 coalesce((SELECT sum(t.valor_bruto) FROM titulos t
                           WHERE t.contrato_id = c.id AND t.natureza = 'receber'
@@ -268,7 +268,7 @@ export const detalheContrato = createServerFn({ method: "GET" })
                      THEN (${HOJE} - t.vencimento) ELSE 0 END AS dias_atraso,
                 b.data_efetiva::text AS data_pagamento, b.valor_total::text AS valor_pago,
                 t.motivo_cancelamento
-         FROM titulos t LEFT JOIN baixas b ON b.titulo_id = t.id
+         FROM titulos t LEFT JOIN baixas_ativas b ON b.titulo_id = t.id
          WHERE t.contrato_id = $1 AND t.natureza = 'receber'
          ORDER BY t.vencimento, t.criado_em`,
         [data.id],
@@ -303,7 +303,7 @@ export const detalheContrato = createServerFn({ method: "GET" })
         `SELECT k.id, k.tipo::text AS tipo, k.descricao, k.valor_previsto::text, k.rateio, k.ativo,
                 k.aditivo_id, kad.numero AS aditivo_numero,
                 (CASE WHEN k.rateio THEN k.valor_previsto
-                      ELSE coalesce((SELECT sum(b.valor_total) FROM titulos t JOIN baixas b ON b.titulo_id = t.id
+                      ELSE coalesce((SELECT sum(b.valor_total) FROM titulos t JOIN baixas_ativas b ON b.titulo_id = t.id
                                      WHERE t.contrato_custo_id = k.id), 0) END)::text AS realizado,
                 coalesce((SELECT sum(t.valor_bruto) FROM titulos t
                           WHERE t.contrato_custo_id = k.id AND t.situacao = 'prevista'), 0)::text AS a_pagar
@@ -347,7 +347,7 @@ export const detalheContrato = createServerFn({ method: "GET" })
       );
       const custos_pagos = soma(rubricas.rows.filter((r) => r.ativo).map((r) => r.realizado));
       const avulsosPagos = await db.query<{ total: string }>(
-        `SELECT coalesce(sum(b.valor_total), 0)::text AS total FROM titulos t JOIN baixas b ON b.titulo_id = t.id
+        `SELECT coalesce(sum(b.valor_total), 0)::text AS total FROM titulos t JOIN baixas_ativas b ON b.titulo_id = t.id
          WHERE t.contrato_id = $1 AND t.natureza = 'pagar' AND t.contrato_custo_id IS NULL`,
         [data.id],
       );

@@ -26,12 +26,12 @@ export interface TituloBaixa {
   parceiro: string;
   descricao: string;
   vencimento: string;
-  /** Valor da conta em centavos. */
+  /** Pagar: valor da conta. Receber: saldo ainda em aberto (centavos). */
   valor: number;
   numero_documento: string | null;
 }
 
-/** Registrar pagamento (natureza "pagar") ou recebimento ("receber"), sempre com comprovante. */
+/** Registrar pagamento ("pagar", comprovante obrigatório) ou recebimento ("receber": parcial, retenções e comprovante opcional). */
 export function DialogoBaixa({
   titulo,
   natureza,
@@ -55,10 +55,11 @@ export function DialogoBaixa({
     juros: "",
     multa: "",
     desconto: "",
+    valor_recebido: "",
+    retencoes: "",
     observacao: "",
   });
   const set = (k: keyof typeof f, v: string) => setF({ ...f, [k]: v });
-  const principal = titulo.valor;
   const recebendo = natureza === "receber";
   const parte = (t: string) => {
     try {
@@ -67,12 +68,16 @@ export function DialogoBaixa({
       return 0;
     }
   };
+  const recebido = recebendo && f.valor_recebido.trim() ? parte(f.valor_recebido) : titulo.valor;
+  const principal = recebendo ? recebido : titulo.valor;
+  const retido = recebendo ? parte(f.retencoes) : 0;
   const total = principal + parte(f.juros) + parte(f.multa) - parte(f.desconto);
 
+  const noCaixa = total - retido;
   const m = useMutation({
     mutationFn: async () => {
       const arq = arquivo.current?.files?.[0];
-      if (!anexoEnviado.current) {
+      if (!anexoEnviado.current && (arq || !recebendo)) {
         if (!arq) throw new Error("Envie o comprovante.");
         const r = await enviarAnexo(arq, {
           entidade: "baixa",
@@ -94,6 +99,8 @@ export function DialogoBaixa({
           titulo_id: titulo.id,
           data_efetiva: f.data_efetiva,
           conta_bancaria_id: f.conta_bancaria_id,
+          valor_principal: recebendo ? f.valor_recebido : "",
+          retencoes: recebendo ? f.retencoes : "",
           juros: f.juros,
           multa: f.multa,
           desconto: f.desconto,
@@ -119,7 +126,8 @@ export function DialogoBaixa({
           <DialogTitle>{recebendo ? "Registrar recebimento" : "Registrar pagamento"}</DialogTitle>
           <DialogDescription>
             {titulo.parceiro} · {titulo.descricao}. Vencimento {formatarData(titulo.vencimento)}. O
-            lançamento não pode ser desfeito depois: confira os dados e anexe o comprovante.
+            lançamento não pode ser editado depois: confira os dados.
+            {recebendo ? " Se errar, use Estornar." : " Anexe o comprovante."}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -170,11 +178,34 @@ export function DialogoBaixa({
               </select>
             </Field>
           </div>
-          <Field label="Valor da conta">
-            <div className="h-9 rounded-md border border-input bg-muted px-3 text-sm leading-9 text-right num">
-              {formatar(principal)}
-            </div>
-          </Field>
+          {recebendo ? (
+            <Field
+              label="Valor recebido (R$)"
+              htmlFor="pg-valor"
+              hint={`Saldo em aberto: ${formatar(titulo.valor)}. Deixe vazio para receber tudo; digite menos para um recebimento parcial.`}
+            >
+              <InputDinheiro
+                id="pg-valor"
+                valor={f.valor_recebido}
+                aoMudar={(v) => set("valor_recebido", v)}
+              />
+            </Field>
+          ) : (
+            <Field label="Valor da conta">
+              <div className="h-9 rounded-md border border-input bg-muted px-3 text-sm leading-9 text-right num">
+                {formatar(principal)}
+              </div>
+            </Field>
+          )}
+          {recebendo ? (
+            <Field
+              label="Retenções (R$)"
+              htmlFor="pg-ret"
+              hint="Impostos retidos pelo cliente: quitam a conta, mas não entram dinheiro no banco."
+            >
+              <InputDinheiro id="pg-ret" valor={f.retencoes} aoMudar={(v) => set("retencoes", v)} />
+            </Field>
+          ) : null}
           <div className="grid grid-cols-3 gap-3">
             <Field label="Juros (R$)" htmlFor="pg-juros">
               <InputDinheiro id="pg-juros" valor={f.juros} aoMudar={(v) => set("juros", v)} />
@@ -190,17 +221,23 @@ export function DialogoBaixa({
             <span>{recebendo ? "Total recebido" : "Total pago"}</span>
             <strong className="num">{formatar(total)}</strong>
           </div>
+          {recebendo && retido > 0 ? (
+            <div className="flex items-center justify-between rounded-md bg-muted px-3 py-2 text-sm">
+              <span>Entra no banco</span>
+              <strong className="num">{formatar(noCaixa)}</strong>
+            </div>
+          ) : null}
           <Field
             label="Comprovante"
             htmlFor="pg-arq"
-            hint="Obrigatório. PDF, JPG ou PNG, até 20 MB. Fica guardado no SharePoint."
+            hint={`${recebendo ? "Opcional" : "Obrigatório"}. PDF, JPG ou PNG, até 20 MB. Fica guardado no SharePoint.`}
           >
             <input
               id="pg-arq"
               ref={arquivo}
               type="file"
               accept={ACCEPT_UPLOAD}
-              required
+              required={!recebendo}
               className="block w-full text-sm"
             />
           </Field>

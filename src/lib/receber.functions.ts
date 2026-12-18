@@ -34,12 +34,15 @@ export const listarTitulosReceber = createServerFn({ method: "GET" })
                 CASE WHEN t.situacao = 'prevista' AND t.vencimento < ${HOJE}
                      THEN (${HOJE} - t.vencimento) ELSE 0 END AS dias_atraso,
                 bx.data_efetiva::text AS data_pagamento, bx.valor_total::text AS valor_pago,
+                coalesce(bx.principal, 0)::text AS valor_recebido, t.valor_liquido::text AS valor_liquido,
                 t.contrato_id, t.contrato_custo_id, ct.nome AS contrato
          FROM titulos t
          LEFT JOIN contratos ct ON ct.id = t.contrato_id
          JOIN parceiros p ON p.id = t.parceiro_id
          JOIN categorias cat ON cat.id = t.categoria_id
-         LEFT JOIN baixas bx ON bx.titulo_id = t.id
+         LEFT JOIN LATERAL (SELECT max(x.data_efetiva) AS data_efetiva, sum(x.valor_total) AS valor_total,
+                                   sum(x.valor_principal) AS principal
+                            FROM baixas_ativas x WHERE x.titulo_id = t.id) bx ON true
          WHERE t.natureza = 'receber'
          ORDER BY t.vencimento, lower(p.razao_social), t.descricao`,
       );
