@@ -55,6 +55,7 @@ export const ACOES = {
   "admin.editar": ["ti"],
   "usuarios.gerenciar": [ADMINISTRADOR],
   "acesso_externo.gerenciar": ["financeiro"],
+  "planejamento.gerenciar": ["financeiro", "aprovador"],
 } as const satisfies Record<string, readonly Papel[]>;
 
 export type Acao = keyof typeof ACOES;

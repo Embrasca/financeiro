@@ -11,6 +11,7 @@ import {
   FolderTree,
   HandCoins,
   CalendarClock,
+  TrendingUp,
   HardDrive,
   HeartPulse,
   KeyRound,
@@ -86,6 +87,12 @@ const NAV: ItemNav[] = [
     rotulo: "Contas recorrentes",
     icone: CalendarClock,
     acao: "financeiro.ler",
+  },
+  {
+    to: "/planejamento",
+    rotulo: "Planejamento",
+    icone: TrendingUp,
+    acao: "planejamento.gerenciar",
   },
   {
     to: "/aprovacoes",
