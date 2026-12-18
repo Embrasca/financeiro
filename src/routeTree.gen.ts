@@ -34,6 +34,7 @@ import { Route as AuthenticatedExternoIndexRouteImport } from './routes/_authent
 import { Route as AuthenticatedExternoIdRouteImport } from './routes/_authenticated/externo/$id'
 import { Route as AuthenticatedTitulosPagarRouteImport } from './routes/_authenticated/titulos/pagar'
 import { Route as AuthenticatedTitulosReceberRouteImport } from './routes/_authenticated/titulos/receber'
+import { Route as AuthenticatedTitulosRecorrentesRouteImport } from './routes/_authenticated/titulos/recorrentes'
 import { Route as AuthenticatedTitulosTabelaoRouteImport } from './routes/_authenticated/titulos/tabelao'
 import { Route as ApiAnexosIndexRouteImport } from './routes/api/anexos/index'
 import { Route as ApiAnexosIdRouteImport } from './routes/api/anexos/$id'
@@ -176,6 +177,12 @@ const AuthenticatedTitulosReceberRoute =
     path: '/titulos/receber',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedTitulosRecorrentesRoute =
+  AuthenticatedTitulosRecorrentesRouteImport.update({
+    id: '/titulos/recorrentes',
+    path: '/titulos/recorrentes',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedTitulosTabelaoRoute =
   AuthenticatedTitulosTabelaoRouteImport.update({
     id: '/titulos/tabelao',
@@ -221,6 +228,7 @@ export interface FileRoutesByFullPath {
   '/externo/$id': typeof AuthenticatedExternoIdRoute
   '/titulos/pagar': typeof AuthenticatedTitulosPagarRoute
   '/titulos/receber': typeof AuthenticatedTitulosReceberRoute
+  '/titulos/recorrentes': typeof AuthenticatedTitulosRecorrentesRoute
   '/titulos/tabelao': typeof AuthenticatedTitulosTabelaoRoute
   '/api/anexos/$id': typeof ApiAnexosIdRoute
   '/api/rotinas/$rotina': typeof ApiRotinasRotinaRoute
@@ -251,6 +259,7 @@ export interface FileRoutesByTo {
   '/externo/$id': typeof AuthenticatedExternoIdRoute
   '/titulos/pagar': typeof AuthenticatedTitulosPagarRoute
   '/titulos/receber': typeof AuthenticatedTitulosReceberRoute
+  '/titulos/recorrentes': typeof AuthenticatedTitulosRecorrentesRoute
   '/titulos/tabelao': typeof AuthenticatedTitulosTabelaoRoute
   '/api/anexos/$id': typeof ApiAnexosIdRoute
   '/api/rotinas/$rotina': typeof ApiRotinasRotinaRoute
@@ -283,6 +292,7 @@ export interface FileRoutesById {
   '/_authenticated/externo/$id': typeof AuthenticatedExternoIdRoute
   '/_authenticated/titulos/pagar': typeof AuthenticatedTitulosPagarRoute
   '/_authenticated/titulos/receber': typeof AuthenticatedTitulosReceberRoute
+  '/_authenticated/titulos/recorrentes': typeof AuthenticatedTitulosRecorrentesRoute
   '/_authenticated/titulos/tabelao': typeof AuthenticatedTitulosTabelaoRoute
   '/api/anexos/$id': typeof ApiAnexosIdRoute
   '/api/rotinas/$rotina': typeof ApiRotinasRotinaRoute
@@ -315,6 +325,7 @@ export interface FileRouteTypes {
     | '/externo/$id'
     | '/titulos/pagar'
     | '/titulos/receber'
+    | '/titulos/recorrentes'
     | '/titulos/tabelao'
     | '/api/anexos/$id'
     | '/api/rotinas/$rotina'
@@ -345,6 +356,7 @@ export interface FileRouteTypes {
     | '/externo/$id'
     | '/titulos/pagar'
     | '/titulos/receber'
+    | '/titulos/recorrentes'
     | '/titulos/tabelao'
     | '/api/anexos/$id'
     | '/api/rotinas/$rotina'
@@ -376,6 +388,7 @@ export interface FileRouteTypes {
     | '/_authenticated/externo/$id'
     | '/_authenticated/titulos/pagar'
     | '/_authenticated/titulos/receber'
+    | '/_authenticated/titulos/recorrentes'
     | '/_authenticated/titulos/tabelao'
     | '/api/anexos/$id'
     | '/api/rotinas/$rotina'
@@ -575,6 +588,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTitulosReceberRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/titulos/recorrentes': {
+      id: '/_authenticated/titulos/recorrentes'
+      path: '/titulos/recorrentes'
+      fullPath: '/titulos/recorrentes'
+      preLoaderRoute: typeof AuthenticatedTitulosRecorrentesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/titulos/tabelao': {
       id: '/_authenticated/titulos/tabelao'
       path: '/titulos/tabelao'
@@ -622,6 +642,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedExternoIdRoute: typeof AuthenticatedExternoIdRoute
   AuthenticatedTitulosPagarRoute: typeof AuthenticatedTitulosPagarRoute
   AuthenticatedTitulosReceberRoute: typeof AuthenticatedTitulosReceberRoute
+  AuthenticatedTitulosRecorrentesRoute: typeof AuthenticatedTitulosRecorrentesRoute
   AuthenticatedTitulosTabelaoRoute: typeof AuthenticatedTitulosTabelaoRoute
   AuthenticatedContratosIndexRoute: typeof AuthenticatedContratosIndexRoute
   AuthenticatedExternoIndexRoute: typeof AuthenticatedExternoIndexRoute
@@ -644,6 +665,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedExternoIdRoute: AuthenticatedExternoIdRoute,
   AuthenticatedTitulosPagarRoute: AuthenticatedTitulosPagarRoute,
   AuthenticatedTitulosReceberRoute: AuthenticatedTitulosReceberRoute,
+  AuthenticatedTitulosRecorrentesRoute: AuthenticatedTitulosRecorrentesRoute,
   AuthenticatedTitulosTabelaoRoute: AuthenticatedTitulosTabelaoRoute,
   AuthenticatedContratosIndexRoute: AuthenticatedContratosIndexRoute,
   AuthenticatedExternoIndexRoute: AuthenticatedExternoIndexRoute,

@@ -11,6 +11,7 @@ import {
   FolderTree,
   HandCoins,
   Table2,
+  CalendarClock,
   HardDrive,
   HeartPulse,
   KeyRound,
@@ -79,6 +80,12 @@ const NAV: ItemNav[] = [
     to: "/titulos/receber",
     rotulo: "Contas a receber",
     icone: HandCoins,
+    acao: "financeiro.ler",
+  },
+  {
+    to: "/titulos/recorrentes",
+    rotulo: "Contas recorrentes",
+    icone: CalendarClock,
     acao: "financeiro.ler",
   },
   {

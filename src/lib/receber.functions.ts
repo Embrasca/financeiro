@@ -10,6 +10,7 @@ import { z } from "zod";
 import { paraBanco, deTexto } from "@/lib/dominio/dinheiro";
 import { normalizarNome, sugerirCategoria } from "@/lib/dominio/importacao-contas";
 import { comPerfil } from "@/lib/middleware";
+import { gerarRecorrentesPendentes } from "@/lib/recorrencia";
 import { ErroApp, naoEncontrado } from "@/lib/server/erros";
 import {
   competenciaDoVencimento,
@@ -24,6 +25,7 @@ export const listarTitulosReceber = createServerFn({ method: "GET" })
   .middleware([comPerfil("financeiro.ler")])
   .handler(async ({ context }) =>
     context.banco(async (c) => {
+      await gerarRecorrentesPendentes(c, context.usuario.perfis);
       const { rows } = await c.query<Titulo>(
         `SELECT t.id, t.parceiro_id, p.razao_social AS parceiro, t.descricao, t.numero_documento,
                 t.categoria_id, cat.nome AS categoria, t.centro_custo_id,
