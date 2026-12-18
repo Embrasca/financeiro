@@ -21,6 +21,11 @@ import { deTexto } from "@/lib/dominio/dinheiro";
 import { lerPlanilha, normalizarNome } from "@/lib/dominio/importacao-contas";
 import { partesCompetencia } from "@/lib/dominio/competencia";
 import {
+  importarTitulosReceber,
+  opcoesTituloReceber,
+  previaImportacaoReceber,
+} from "@/lib/receber.functions";
+import {
   importarTitulosPagar,
   opcoesTituloPagar,
   previaImportacaoPagar,
@@ -63,15 +68,19 @@ function valorEmCentavos(texto: string): number | null | "invalido" {
 export function ImportarContas({
   competencia,
   fechar,
+  natureza = "pagar",
 }: {
   competencia: string;
   fechar: () => void;
+  natureza?: "pagar" | "receber";
 }) {
-  const opcoes = useServerFn(opcoesTituloPagar);
-  const previa = useServerFn(previaImportacaoPagar);
-  const importar = useServerFn(importarTitulosPagar);
+  const receber = natureza === "receber";
+  const opcoes = useServerFn(receber ? opcoesTituloReceber : opcoesTituloPagar);
+  const previa = useServerFn(receber ? previaImportacaoReceber : previaImportacaoPagar);
+  const importar = useServerFn(receber ? importarTitulosReceber : importarTitulosPagar);
+  const rotParceiro = receber ? "cliente" : "fornecedor";
   const qc = useQueryClient();
-  const qo = useQuery({ queryKey: ["titulos-opcoes"], queryFn: () => opcoes() });
+  const qo = useQuery({ queryKey: ["titulos-opcoes", natureza], queryFn: () => opcoes() });
 
   const [texto, setTexto] = useState("");
   const [linhas, setLinhas] = useState<Linha[] | null>(null);
@@ -129,7 +138,7 @@ export function ImportarContas({
         if (!l.categoria_id) throw new Error(`Escolha a categoria de “${l.descricao}”.`);
         if (!l.vencimento) throw new Error(`Informe o vencimento de “${l.descricao}”.`);
         if (l.fornecedor.trim().length < 2)
-          throw new Error(`Informe o fornecedor de “${l.descricao}”.`);
+          throw new Error(`Informe o ${rotParceiro} de “${l.descricao}”.`);
         const id = idPorNome.get(normalizarNome(l.fornecedor)) ?? null;
         return {
           descricao: l.descricao,
@@ -145,7 +154,9 @@ export function ImportarContas({
     onSuccess: async (r) => {
       toast.success(
         `${r.criados} contas importadas` +
-          (r.parceirosNovos ? ` e ${r.parceirosNovos} fornecedores novos criados.` : "."),
+          (r.parceirosNovos
+            ? ` e ${r.parceirosNovos} ${receber ? "clientes" : "fornecedores"} novos criados.`
+            : "."),
       );
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["titulos"] }),
@@ -255,7 +266,7 @@ export function ImportarContas({
                   <tr>
                     <th className="p-2 w-8" />
                     <th className="text-left p-2">Descrição</th>
-                    <th className="text-left p-2">Fornecedor</th>
+                    <th className="text-left p-2">{receber ? "Cliente" : "Fornecedor"}</th>
                     <th className="text-left p-2">Categoria</th>
                     <th className="text-left p-2">Vencimento</th>
                     <th className="text-left p-2">Valor (R$)</th>
@@ -327,7 +338,7 @@ export function ImportarContas({
                           />
                         </td>
                         <td className="p-2 space-x-1 whitespace-nowrap">
-                          {novo && <Badge variant="info">fornecedor novo</Badge>}
+                          {novo && <Badge variant="info">{rotParceiro} novo</Badge>}
                           {l.valor.trim() === "" && <Badge variant="aviso">valor a definir</Badge>}
                           {l.duplicada && <Badge variant="perigo">possível duplicada</Badge>}
                         </td>
@@ -344,8 +355,9 @@ export function ImportarContas({
             </div>
 
             <p className="text-sm text-muted-foreground">
-              <strong>{resumo.total}</strong> contas marcadas · {resumo.novos} fornecedores novos
-              (criados sem CPF/CNPJ) · {resumo.semValor} sem valor
+              <strong>{resumo.total}</strong> contas marcadas · {resumo.novos}{" "}
+              {receber ? "clientes" : "fornecedores"} novos (criados sem CPF/CNPJ) ·{" "}
+              {resumo.semValor} sem valor
               {resumo.semCategoria > 0 && (
                 <span className="text-destructive"> · {resumo.semCategoria} sem categoria</span>
               )}

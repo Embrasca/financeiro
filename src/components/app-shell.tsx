@@ -79,7 +79,6 @@ const NAV: ItemNav[] = [
     rotulo: "Contas a receber",
     icone: HandCoins,
     acao: "financeiro.ler",
-    emBreve: "Fase 2",
   },
   {
     to: "/aprovacoes",
