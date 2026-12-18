@@ -267,12 +267,13 @@ function Marca() {
 
 function RodapeAmbiente() {
   const { ambiente } = useUsuario();
-  const producao = ambiente === "producao";
+  const producao = ambiente === "producao" || ambiente === "pessoal";
   return (
     <div className="p-4 border-t border-sidebar-border text-xs text-muted-foreground">
       <div className="flex items-center gap-2">
         <div className={cn("size-2 rounded-full", producao ? "bg-success" : "bg-warning")} />
-        Ambiente: {producao ? "Produção" : "Testes"}
+        Ambiente:{" "}
+        {ambiente === "pessoal" ? "Pessoal (dados reais)" : producao ? "Produção" : "Testes"}
       </div>
     </div>
   );

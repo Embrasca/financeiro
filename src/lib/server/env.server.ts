@@ -8,7 +8,7 @@ const opcional = z.string().trim().min(1).optional().catch(undefined);
 
 const esquema = z.object({
   APP_ENV: z.enum(["development", "production"]).default("production"),
-  AMBIENTE: z.enum(["testes", "producao"]).default("testes"),
+  AMBIENTE: z.enum(["testes", "producao", "pessoal"]).default("testes"),
   APP_URL: z.string().url().optional().catch(undefined),
   DEV_LOGIN: opcional,
   DATABASE_URL: opcional,

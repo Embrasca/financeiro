@@ -12,6 +12,20 @@
 
 São **dois projetos separados na Vercel** (cada um com as suas variáveis e o seu domínio), para que um segredo de testes nunca abra a produção.
 
+## Ambiente pessoal (dados reais só do responsável)
+
+Terceiro ambiente, para carregar dados reais enquanto o sistema é construído, **sem que o TI (que administra o Neon e a Vercel dos outros dois) enxergue nada**. Esconder dentro do sistema não serviria: quem acessa o banco lê tudo. Por isso é uma cópia separada, em contas do próprio responsável. O código é o mesmo; só mudam as variáveis.
+
+1. **Neon:** em uma conta do responsável (não a da empresa), crie um projeto novo, ex.: `financeiro-pessoal`. Não use uma branch do projeto atual.
+2. **Papéis do banco:** siga *Papéis do banco* abaixo neste projeto novo (senhas de `app_runtime` e `app_backup`).
+3. **Vercel:** em uma conta do responsável, crie um projeto novo ligado ao mesmo repositório do GitHub (branch `main`). Variáveis (ambiente **Production**, segredos como **Sensitive**): as mesmas da lista de *Segredos*, com `AMBIENTE=pessoal`, `APP_URL` do projeto novo, `DATABASE_URL` e `SESSION_SECRET`/`CRON_SECRET` **novos** (nunca reaproveite os de outro ambiente). Cadastre `DATABASE_URL_MIGRATIONS` só se quiser que o build aplique as migrations.
+4. **Login Microsoft:** o endereço novo (`APP_URL` + `/auth/callback`) precisa ser autorizado como URI de redirecionamento no registro do aplicativo no Entra ID. O ideal é um registro próprio do responsável (`ENTRA_CLIENT_ID`/`ENTRA_CLIENT_SECRET` próprios); se for o registro compartilhado, quem o administra verá o endereço novo, mas nunca os dados.
+5. **Primeiro administrador:** rode `criar-administrador` (seção abaixo) com `DATABASE_URL_MIGRATIONS` do projeto novo.
+6. **Anexos (SharePoint):** os arquivos vão para a biblioteca configurada em `GRAPH_SITE_ID`/`GRAPH_LIBRARY`, e administradores do SharePoint da empresa podem lê-los. Para dado sigiloso, use uma biblioteca só do responsável ou não anexe arquivos reais.
+7. **Depois:** quando o financeiro entrar, cadastre as pessoas em *Administração › Usuários e perfis*. Mais adiante este ambiente pode virar a produção oficial.
+
+O rodapé do sistema mostra "Ambiente: Pessoal (dados reais)" para não confundir com testes.
+
 ## Papéis do banco (uma vez por branch)
 
 As migrations criam `app_runtime` e `app_backup` **sem login**. Defina as senhas no editor SQL do Neon (como `app_owner`), gerando cada uma com `openssl rand -base64 32`:
