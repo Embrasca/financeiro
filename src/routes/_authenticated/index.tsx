@@ -14,6 +14,7 @@ import { FileUp, HelpCircle, Plus, UserPlus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { deBanco, formatar } from "@/lib/dominio/dinheiro";
 import { formatarData } from "@/lib/dominio/formatos";
+import { cartoesPainel } from "@/lib/fluxo-caixa.functions";
 import { pendenciasPainel } from "@/lib/titulos.functions";
 import { FluxoDeCaixa } from "@/components/fluxo-caixa";
 import { KpiCard } from "@/components/kpi-card";
@@ -49,6 +50,11 @@ function Painel() {
   const { ano, mes } = partesCompetencia(competencia);
   const ler = useServerFn(pendenciasPainel);
   const pend = useQuery({ queryKey: ["titulos", "painel"], queryFn: () => ler() }).data;
+  const lerCartoes = useServerFn(cartoesPainel);
+  const cartoes = useQuery({
+    queryKey: ["titulos", "painel-cartoes"],
+    queryFn: () => lerCartoes(),
+  }).data;
   const editaContas = usuario.pode("titulos.editar");
   const perfis = usuario.perfis
     .filter((p): p is Perfil => p in ROTULO_PERFIL)
@@ -104,8 +110,14 @@ function Painel() {
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           label="Saldo em bancos"
-          value="—"
-          caption="Disponível na Fase 2 (contas bancárias e baixas)"
+          value={cartoes ? formatar(deBanco(cartoes.saldo_bancos)) : "—"}
+          caption={
+            cartoes
+              ? cartoes.qtd_contas_bancarias === 0
+                ? "Cadastre uma conta bancária"
+                : `Saldo do sistema em ${cartoes.qtd_contas_bancarias} ${cartoes.qtd_contas_bancarias === 1 ? "conta" : "contas"} (ainda sem conciliação)`
+              : "Carregando…"
+          }
           icon={Landmark}
         />
         <KpiCard
@@ -121,8 +133,12 @@ function Painel() {
         />
         <KpiCard
           label="A receber em 7 dias"
-          value="—"
-          caption="Disponível na Fase 2"
+          value={cartoes ? formatar(deBanco(cartoes.a_receber_7_dias)) : "—"}
+          caption={
+            cartoes
+              ? `${cartoes.qtd_a_receber_7_dias} ${cartoes.qtd_a_receber_7_dias === 1 ? "conta a vencer" : "contas a vencer"}`
+              : "Carregando…"
+          }
           icon={ArrowDownLeft}
           accent="success"
         />

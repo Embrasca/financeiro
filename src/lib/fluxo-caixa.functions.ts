@@ -41,3 +41,43 @@ export const listarFluxoCaixa = createServerFn({ method: "GET" })
       return rows;
     }),
   );
+
+export interface CartoesPainel {
+  saldo_bancos: string;
+  qtd_contas_bancarias: number;
+  a_receber_7_dias: string;
+  qtd_a_receber_7_dias: number;
+}
+
+/**
+ * Cards do Painel. Saldo em bancos = saldo inicial de cada conta ativa + recebimentos (já sem as
+ * retenções) − pagamentos registrados desde a data do saldo inicial. É o saldo do sistema, ainda
+ * sem conciliação com o extrato.
+ */
+export const cartoesPainel = createServerFn({ method: "GET" })
+  .middleware([comPerfil("financeiro.ler")])
+  .handler(async ({ context }) =>
+    context.banco(async (c): Promise<CartoesPainel> => {
+      const saldo = await c.query<{ saldo: string; qtd: string }>(
+        `SELECT coalesce(sum(cb.saldo_inicial + coalesce(mov.liquido, 0)), 0)::text AS saldo, count(*)::text AS qtd
+         FROM contas_bancarias cb
+         LEFT JOIN LATERAL (
+           SELECT sum(CASE WHEN t.natureza = 'receber' THEN b.valor_caixa ELSE -b.valor_total END) AS liquido
+           FROM baixas_ativas b JOIN titulos t ON t.id = b.titulo_id
+           WHERE b.conta_bancaria_id = cb.id AND b.data_efetiva >= cb.data_corte) mov ON true
+         WHERE cb.ativa`,
+      );
+      const receber = await c.query<{ total: string; qtd: string }>(
+        `SELECT coalesce(sum(t.valor_liquido - public.titulo_recebido(t.id)), 0)::text AS total, count(*)::text AS qtd
+         FROM titulos t
+         WHERE t.natureza = 'receber' AND t.situacao = 'prevista' AND NOT t.valor_a_definir
+           AND t.vencimento BETWEEN ${HOJE} AND ${HOJE} + 7`,
+      );
+      return {
+        saldo_bancos: saldo.rows[0]!.saldo,
+        qtd_contas_bancarias: Number(saldo.rows[0]!.qtd),
+        a_receber_7_dias: receber.rows[0]!.total,
+        qtd_a_receber_7_dias: Number(receber.rows[0]!.qtd),
+      };
+    }),
+  );
