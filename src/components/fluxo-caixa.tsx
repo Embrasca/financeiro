@@ -1,10 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, HandCoins, Receipt, Scale } from "lucide-react";
 import { Fragment, useState } from "react";
 import { toast } from "sonner";
-import { CabecalhoPagina, Carregando, ErroCarregamento, Vazio } from "@/components/estados";
+import { Carregando, ErroCarregamento, Vazio } from "@/components/estados";
 import { KpiCard } from "@/components/kpi-card";
 import { TextoEditavel } from "@/components/texto-editavel";
 import { Badge } from "@/components/ui/badge";
@@ -15,17 +15,10 @@ import { rotuloCompetencia } from "@/lib/dominio/competencia";
 import { deBanco, deTexto, formatar } from "@/lib/dominio/dinheiro";
 import { baixarCsv, montarCsv } from "@/lib/dominio/exportar-csv";
 import { formatarData } from "@/lib/dominio/formatos";
-import { exigirAcao } from "@/lib/guarda-rota";
 import { salvarTituloReceber } from "@/lib/receber.functions";
-import { listarTabelao, type LinhaTabelao } from "@/lib/tabelao.functions";
+import { listarFluxoCaixa, type LinhaFluxo } from "@/lib/fluxo-caixa.functions";
 import { salvarTituloPagar } from "@/lib/titulos.functions";
 import { useUsuario } from "@/lib/usuario";
-
-export const Route = createFileRoute("/_authenticated/titulos/tabelao")({
-  beforeLoad: exigirAcao("financeiro.ler"),
-  head: () => ({ meta: [{ title: "Tabelão geral — Embrasca Financeiro" }] }),
-  component: Tabelao,
-});
 
 const SELECT = "h-9 rounded-md border border-input bg-background px-3 text-sm";
 const SITUACAO = {
@@ -37,18 +30,19 @@ const SITUACAO = {
 
 type FiltroSit = "abertas" | "vencida" | "paga" | "cancelada" | "todas";
 
-const aberta = (t: LinhaTabelao) => t.situacao === "prevista" || t.situacao === "vencida";
+const aberta = (t: LinhaFluxo) => t.situacao === "prevista" || t.situacao === "vencida";
 /** Quanto ainda falta pagar/receber (centavos). */
-const saldoAberto = (t: LinhaTabelao) =>
+const saldoAberto = (t: LinhaFluxo) =>
   t.valor_a_definir
     ? 0
     : deBanco(t.valor_liquido ?? t.valor_bruto) - deBanco(t.valor_recebido ?? "0");
-const parcial = (t: LinhaTabelao) => aberta(t) && deBanco(t.valor_recebido ?? "0") > 0;
+const parcial = (t: LinhaFluxo) => aberta(t) && deBanco(t.valor_recebido ?? "0") > 0;
 const fmtValor = (c: number) => formatar(c).replace(/^-/, "− ");
 
-function Tabelao() {
-  const listar = useServerFn(listarTabelao);
-  const q = useQuery({ queryKey: ["titulos", "tabelao"], queryFn: () => listar() });
+/** Fluxo de caixa: contas a pagar e a receber juntas, com saldo projetado (fica no Painel). */
+export function FluxoDeCaixa() {
+  const listar = useServerFn(listarFluxoCaixa);
+  const q = useQuery({ queryKey: ["titulos", "fluxo"], queryFn: () => listar() });
   const { competencia } = useCompetencia();
   const { pode } = useUsuario();
   const editavel = pode("titulos.editar");
@@ -102,7 +96,7 @@ function Tabelao() {
     acumulado.set(t.id, corrente);
   }
 
-  const meses: { chave: string; linhas: LinhaTabelao[] }[] = [];
+  const meses: { chave: string; linhas: LinhaFluxo[] }[] = [];
   for (const t of lista) {
     const chave = agrupar ? t.vencimento.slice(0, 7) : "";
     const ult = meses[meses.length - 1];
@@ -111,13 +105,13 @@ function Tabelao() {
   }
   const nomeMes = (chave: string) => rotuloCompetencia(`${chave}-01`);
 
-  const podeEditar = (t: LinhaTabelao) =>
+  const podeEditar = (t: LinhaFluxo) =>
     editavel && t.situacao_gravada === "prevista" && t.origem !== "contrato";
-  const destino = (t: LinhaTabelao) =>
+  const destino = (t: LinhaFluxo) =>
     t.natureza === "pagar" ? "/titulos/pagar" : "/titulos/receber";
 
   async function alterar(
-    t: LinhaTabelao,
+    t: LinhaFluxo,
     mudanca: { vencimento?: string; valor?: string },
     rotulo: string,
   ) {
@@ -194,23 +188,25 @@ function Tabelao() {
         ((acumulado.get(t.id) ?? 0) / 100).toFixed(2).replace(".", ","),
       ]),
     );
-    baixarCsv(`tabelao-${new Date().toISOString().slice(0, 10)}.csv`, csv);
+    baixarCsv(`fluxo-de-caixa-${new Date().toISOString().slice(0, 10)}.csv`, csv);
   }
 
   if (q.isLoading) return <Carregando />;
   if (q.isError) return <ErroCarregamento erro={q.error} tentarDeNovo={() => void q.refetch()} />;
 
   return (
-    <div className="space-y-5">
-      <CabecalhoPagina
-        titulo="Tabelão geral"
-        subtitulo={`Tudo o que entra e sai, numa lista só. ${periodoAtivo ? "Período escolhido" : todosOsMeses ? "Todos os meses" : rotuloCompetencia(competencia)}.`}
-        acoes={
-          <Button variant="outline" size="sm" onClick={exportar} disabled={lista.length === 0}>
-            <Download className="size-4 mr-1" /> Exportar CSV
-          </Button>
-        }
-      />
+    <section className="space-y-5 rounded-2xl border border-border bg-card p-6 shadow-soft">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="font-display font-semibold text-lg">Fluxo de caixa</h2>
+          <p className="text-sm text-muted-foreground">
+            {`Tudo o que entra e sai, numa lista só. ${periodoAtivo ? "Período escolhido" : todosOsMeses ? "Todos os meses" : rotuloCompetencia(competencia)}.`}
+          </p>
+        </div>
+        <Button variant="outline" size="sm" onClick={exportar} disabled={lista.length === 0}>
+          <Download className="size-4 mr-1" /> Exportar CSV
+        </Button>
+      </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
         <KpiCard
@@ -463,6 +459,6 @@ function Tabelao() {
         vencimento. Contas já pagas ou recebidas e canceladas não entram. Para pagar, receber ou
         estornar, use o botão Abrir.
       </p>
-    </div>
+    </section>
   );
 }

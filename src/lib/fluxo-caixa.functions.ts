@@ -1,21 +1,21 @@
-/** Tabelão geral: contas a pagar e a receber numa lista só (somente leitura; edição usa as funções de cada tela). */
+/** Fluxo de caixa: contas a pagar e a receber numa lista só (somente leitura; edição usa as funções de cada tela). */
 import { createServerFn } from "@tanstack/react-start";
 import { comPerfil } from "@/lib/middleware";
 import { gerarRecorrentesPendentes } from "@/lib/recorrencia";
 import type { Titulo } from "@/lib/titulos.functions";
 
-export interface LinhaTabelao extends Titulo {
+export interface LinhaFluxo extends Titulo {
   natureza: "pagar" | "receber";
 }
 
 const HOJE = "(now() AT TIME ZONE 'America/Sao_Paulo')::date";
 
-export const listarTabelao = createServerFn({ method: "GET" })
+export const listarFluxoCaixa = createServerFn({ method: "GET" })
   .middleware([comPerfil("financeiro.ler")])
   .handler(async ({ context }) =>
     context.banco(async (c) => {
       await gerarRecorrentesPendentes(c, context.usuario.perfis);
-      const { rows } = await c.query<LinhaTabelao>(
+      const { rows } = await c.query<LinhaFluxo>(
         `SELECT t.id, t.natureza::text AS natureza, t.parceiro_id, p.razao_social AS parceiro,
                 t.descricao, t.numero_documento, t.categoria_id, cat.nome AS categoria,
                 t.centro_custo_id, t.competencia::text, t.vencimento::text,

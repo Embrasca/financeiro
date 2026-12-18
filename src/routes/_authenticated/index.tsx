@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { deBanco, formatar } from "@/lib/dominio/dinheiro";
 import { formatarData } from "@/lib/dominio/formatos";
 import { pendenciasPainel } from "@/lib/titulos.functions";
+import { FluxoDeCaixa } from "@/components/fluxo-caixa";
 import { KpiCard } from "@/components/kpi-card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -142,6 +143,8 @@ function Painel() {
           accent="info"
         />
       </section>
+
+      <FluxoDeCaixa />
 
       {editaContas && (
         <section className="grid gap-3 sm:grid-cols-3">
